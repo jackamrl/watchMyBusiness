@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Search, Store, Star, Layers, Check } from 'lucide-react';
+import { ChevronDown, Search, Store, Star, Layers, Check, Plus } from 'lucide-react';
 import { Business, CategoryId } from '../types';
 import { BUSINESSES, CATEGORIES } from '../data/donnees';
 
@@ -7,12 +7,14 @@ interface BusinessSelectorProps {
   currentCategoryId: CategoryId;
   selectedBusinessId: string; // 'all' or specific business id
   onSelectBusiness: (id: string) => void;
+  onAddBusiness?: () => void; // API locale : nouveau restaurant de démo
 }
 
 export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
   currentCategoryId,
   selectedBusinessId,
   onSelectBusiness,
+  onAddBusiness,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +62,8 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
           <span className="text-[11px] text-slate-600 dark:text-slate-400 leading-tight">
             {isAllSelected
               ? `${categoryBusinesses.length} établissements · Vue comparative`
+              : selectedBusiness?.synthetique
+              ? `${selectedBusiness.typeLibelle ?? 'Restaurant'} · ${selectedBusiness.city} · avis générés (démo)`
               : `${selectedBusiness?.city} · ★ ${selectedBusiness?.rating} (${selectedBusiness?.totalReviews.toLocaleString('fr-FR')} avis)`}
           </span>
         </div>
@@ -157,8 +161,13 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                           {biz.rating.toFixed(1).replace('.', ',')}
                         </span>
                         <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                          • {biz.totalReviews.toLocaleString('fr-FR')} avis Google
+                          • {biz.totalReviews.toLocaleString('fr-FR')} {biz.synthetique ? 'avis' : 'avis Google'}
                         </span>
+                        {biz.synthetique && (
+                          <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                            Démo
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -166,6 +175,25 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
                 </button>
               );
             })}
+
+            {onAddBusiness && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onAddBusiness();
+                }}
+                className="w-full text-left p-2.5 rounded-xl flex items-center gap-3 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-dashed border-emerald-300 dark:border-emerald-800 transition cursor-pointer"
+              >
+                <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center">
+                  <Plus className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs sm:text-sm font-bold">Ajouter un restaurant</div>
+                  <div className="text-[11px] text-slate-600 dark:text-slate-400">Avis générés et analysés en direct</div>
+                </div>
+              </button>
+            )}
 
             {filteredBusinesses.length === 0 && (
               <div className="p-4 text-center text-xs text-slate-400">

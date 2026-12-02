@@ -81,37 +81,33 @@ def _synthese(r: dict, precedent: dict | None) -> str:
     return "\n".join(lignes)
 
 
-def construire(paquet: str | Path, fichiers_avis: list[str | Path], sortie: str | Path,
-               etablissement_id: str = "as-du-fallafel", nom: str = "L'As du Fallafel",
-               nb_semaines: int = 26) -> dict:
-    from watchmybusiness.nlp.service import ModeleMaison
+def ligne_avis(a: dict, p: dict, seuil: float) -> dict:
+    """Avis brut + prédiction du modèle → ligne du tableau de bord."""
+    source = a.get("source") or ("TripAdvisor" if a["review_id"].startswith("tripadvisor-")
+                                 else "Google")
+    return {
+        "review_id": a["review_id"], "etablissement_id": a.get("etablissement_id"),
+        "date_avis": a["date_avis"][:10],
+        "note": a.get("note"), "texte": a["texte"], "langue": a.get("langue"),
+        "source": source, "url_avis": None,
+        "sentiment": p["sentiment"], "score": p["score"], "humeur": p["humeur"],
+        "confiance": p["confiance"], "a_verifier": p["confiance"] < seuil,
+        "themes": [{"theme": t["theme"], "libelle": taxonomie.libelle(t["theme"]),
+                    "polarite": t["polarite"]} for t in p["themes"]],
+        "actionnable": p["actionnable"],
+    }
 
-    avis = {}
-    for f in fichiers_avis:
-        for l in lire_jsonl(f):
-            if l.get("texte") and l.get("date_avis"):
-                avis[l["review_id"]] = l
-    avis = sorted(avis.values(), key=lambda l: l["date_avis"])
-    modele = ModeleMaison(paquet)
+
+def predire_tout(modele, avis: list[dict], lot: int = 64) -> list[dict]:
     predictions = []
-    for i in range(0, len(avis), 64):
-        predictions += modele.predire_lot([a["texte"] for a in avis[i:i + 64]])
+    for i in range(0, len(avis), lot):
+        predictions += modele.predire_lot([a["texte"] for a in avis[i:i + lot]])
+    return predictions
 
-    lignes_avis = []
-    for a, p in zip(avis, predictions, strict=True):
-        source = "TripAdvisor" if a["review_id"].startswith("tripadvisor-") else "Google"
-        lignes_avis.append({
-            "review_id": a["review_id"], "date_avis": a["date_avis"][:10],
-            "note": a.get("note"), "texte": a["texte"], "langue": a.get("langue"),
-            "source": source, "url_avis": None,
-            "sentiment": p["sentiment"], "score": p["score"], "humeur": p["humeur"],
-            "confiance": p["confiance"], "a_verifier": p["confiance"] < modele.seuil,
-            "themes": [{"theme": t["theme"], "libelle": taxonomie.libelle(t["theme"]),
-                        "polarite": t["polarite"]} for t in p["themes"]],
-            "actionnable": p["actionnable"],
-        })
 
-    # Semaines ISO (lundi → dimanche), les plus récentes.
+def calculer_rapports(lignes_avis: list[dict], etablissement_id: str, version: str,
+                      nb_semaines: int = 26) -> list[dict]:
+    """Rapports hebdomadaires (semaines ISO, les plus récentes) d'un établissement."""
     par_semaine: dict[date, list[dict]] = defaultdict(list)
     for l in lignes_avis:
         d = date.fromisoformat(l["date_avis"])
@@ -145,6 +141,7 @@ def construire(paquet: str | Path, fichiers_avis: list[str | Path], sortie: str 
             **{f"pct_{s.lower()}": pct[s] for s in etiquettes.SENTIMENTS},
             "nb_actionnables": sum(l["actionnable"] for l in semaine),
             "nb_a_verifier": sum(l["a_verifier"] for l in semaine),
+            "nb_corriges": sum(bool(l.get("corrige")) for l in semaine),
             "tendance": tendance(pct["POSITIF"], pct["NEGATIF"]),
             "top_negatifs": classement(themes, "negatif"),
             "top_positifs": classement(themes, "positif"),
@@ -155,7 +152,7 @@ def construire(paquet: str | Path, fichiers_avis: list[str | Path], sortie: str 
                  **{p: themes[(t, p)] for p in ("positif", "negatif", "neutre")}}
                 for t in etiquettes.themes() if any(themes[(t, p)] for p in
                                                     ("positif", "negatif", "neutre"))],
-            "modele": f"NLP maison {modele.version}",
+            "modele": f"NLP maison {version}",
         }
         for cle, polarite in (("top_negatifs", "negatif"), ("top_positifs", "positif")):
             for t in r[cle]:
@@ -164,12 +161,30 @@ def construire(paquet: str | Path, fichiers_avis: list[str | Path], sortie: str 
         r["synthese"] = _synthese(r, precedent)
         precedent = r
         rapports.append(r)
+    return rapports
 
+
+def construire(paquet: str | Path, fichiers_avis: list[str | Path], sortie: str | Path,
+               etablissement_id: str = "as-du-fallafel", nom: str = "L'As du Fallafel",
+               nb_semaines: int = 26) -> dict:
+    from watchmybusiness.nlp.service import ModeleMaison
+
+    avis = {}
+    for f in fichiers_avis:
+        for l in lire_jsonl(f):
+            if l.get("texte") and l.get("date_avis"):
+                avis[l["review_id"]] = {**l, "etablissement_id": etablissement_id}
+    avis = sorted(avis.values(), key=lambda l: l["date_avis"])
+    modele = ModeleMaison(paquet)
+    lignes_avis = [ligne_avis(a, p, modele.seuil)
+                   for a, p in zip(avis, predire_tout(modele, avis), strict=True)]
+    rapports = calculer_rapports(lignes_avis, etablissement_id, modele.version, nb_semaines)
+    debut = rapports[0]["periode_debut"] if rapports else ""
     jeu = {"etablissements": [{"etablissement_id": etablissement_id, "nom": nom,
                                "metier": "restaurant"}],
            "modele": {"version": modele.version, "seuil_confiance": modele.seuil},
            "rapports": rapports,
-           "avis": [l for l in lignes_avis if date.fromisoformat(l["date_avis"]) >= lundis[0]]}
+           "avis": [l for l in lignes_avis if l["date_avis"] >= debut]}
     Path(sortie).parent.mkdir(parents=True, exist_ok=True)
     Path(sortie).write_text(json.dumps(jeu, ensure_ascii=False), encoding="utf-8")
     return {"avis_classes": len(lignes_avis), "semaines": len(rapports),

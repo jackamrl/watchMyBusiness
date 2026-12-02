@@ -5,6 +5,7 @@ import { CategorySelector } from './CategorySelector';
 import { BusinessSelector } from './BusinessSelector';
 import { WeekSelector } from './WeekSelector';
 import { CategoryId } from '../types';
+import { Semaine } from '../data/donnees';
 
 interface TopBarProps {
   selectedCategory: CategoryId;
@@ -13,6 +14,8 @@ interface TopBarProps {
   onSelectBusiness: (id: string) => void;
   selectedWeekId: string;
   onSelectWeek: (id: string) => void;
+  weeks: Semaine[];
+  onAddBusiness?: () => void;
   reviewCount: number;
   lastCollectTime: string;
   isDarkMode: boolean;
@@ -29,6 +32,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSelectBusiness,
   selectedWeekId,
   onSelectWeek,
+  weeks,
+  onAddBusiness,
   reviewCount,
   lastCollectTime,
   isDarkMode,
@@ -128,6 +133,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               currentCategoryId={selectedCategory}
               selectedBusinessId={selectedBusinessId}
               onSelectBusiness={onSelectBusiness}
+              onAddBusiness={onAddBusiness}
             />
           </div>
 
@@ -136,6 +142,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               Période :
             </span>
             <WeekSelector
+              weeks={weeks}
               currentWeekId={selectedWeekId}
               onSelectWeek={onSelectWeek}
               reviewCount={reviewCount}

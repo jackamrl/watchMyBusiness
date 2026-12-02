@@ -13,6 +13,10 @@
     python -m nlp etiqueter data/test_or.jsonl --sortie data/gemini_test.jsonl
     python -m nlp evaluer --maison modeles/nlp-v1-S --gemini data/gemini_test.jsonl
     python -m nlp predire modeles/nlp-v1-S "Une heure d'attente, mais le falafel est divin"
+
+Démo locale (plusieurs restaurants, boucle de rétroaction) :
+    python -m nlp generer-avis --nom "O'Tacos" --ville Lyon   # type déduit du nom
+    python -m nlp serveur-demo                    # API pour le frontend, port 8010
 """
 
 from __future__ import annotations
@@ -118,6 +122,21 @@ def main() -> int:
                                                  f"{D}/l'asdefalafel/tripadvisor/avis.jsonl"])
     c.add_argument("--sortie", default=f"{D}/demo/tableau.json")
     c.add_argument("--semaines", type=int, default=26)
+
+    c = sous.add_parser("generer-avis",
+                        help="avis de démo générés pour un restaurant fictif (sans Apify)")
+    c.add_argument("--type", default="auto",
+                   help="auto (d'après le nom), tacos, kebab, pizzeria, sushi, burger, "
+                        "creperie, brasserie, indien, libanais, restaurant")
+    c.add_argument("--nom", help="nom du restaurant (défaut : selon le type)")
+    c.add_argument("--ville", default="Paris")
+    c.add_argument("--semaines", type=int, default=26)
+    c.add_argument("--avis-par-semaine", type=float, help="défaut : selon le type")
+    c.add_argument("--dossier", default=f"{D}/demo/etablissements")
+
+    c = sous.add_parser("serveur-demo", help="API locale : restaurants + boucle de rétroaction")
+    c.add_argument("--hote", default="127.0.0.1")
+    c.add_argument("--port", type=int, default=8010)
 
     c = sous.add_parser("vers-bigquery",
                         help="avis + analyses du modèle → fichiers pour BigQuery")
@@ -259,6 +278,13 @@ def main() -> int:
     elif a.commande == "tableau-demo":
         from .tableau_demo import construire
         print(construire(a.paquet, a.avis, a.sortie, nb_semaines=a.semaines))
+    elif a.commande == "generer-avis":
+        from .generateur import ecrire, generer
+        fiche, avis = generer(a.type, a.nom, a.semaines, a.avis_par_semaine, ville=a.ville)
+        print(f"{len(avis)} avis → {ecrire(fiche, avis, a.dossier)}")
+    elif a.commande == "serveur-demo":
+        from .serveur_demo import lancer
+        lancer(a.hote, a.port)
     elif a.commande == "vers-bigquery":
         from .vers_bigquery import construire, vers_pipeline
         print(vers_pipeline(a.avis, a.paquet, a.appliquer) if a.pipeline

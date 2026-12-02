@@ -5,17 +5,17 @@ import {
   BusinessLeaderboardEntry,
   ThemeMetric,
 } from '../types';
-import { BUSINESSES, INITIAL_REVIEWS, RAPPORTS, RapportBrut, WEEKS_LIST } from '../data/donnees';
+import { BUSINESSES, jeu, RapportBrut } from '../data/donnees';
 import { calculateAverageConfidence, determineBusinessWeather } from '../utils/metrics';
 
-/* Toutes les réponses sont calculées à partir des vrais avis classés par notre
- * modèle NLP (src/data/donnees-modele.json) : aucun chiffre n'est inventé. */
+/* Toutes les réponses sont calculées à partir des avis classés par notre modèle NLP
+ * (API locale ou src/data/donnees-modele.json) : aucun chiffre n'est inventé. */
 
-const reviews: Review[] = [...INITIAL_REVIEWS];
-
-export function getAllCurrentReviews(): Review[] {
-  return reviews;
-}
+const donneesDe = (etab: string) => {
+  const j = jeu(etab);
+  if (!j) throw new Error(`établissement inconnu : ${etab}`);
+  return j;
+};
 
 export interface RapportsSummaryItem {
   semaine_id: string;
@@ -37,9 +37,9 @@ export interface GetAvisResponse {
   avis: Review[];
 }
 
-const rapportPrecedent = (semaine_id: string): RapportBrut | undefined => {
-  const i = RAPPORTS.findIndex((r) => r.semaine_id === semaine_id);
-  return i >= 0 ? RAPPORTS[i + 1] : undefined; // RAPPORTS : le plus récent d'abord
+const rapportPrecedent = (rapports: RapportBrut[], semaine_id: string): RapportBrut | undefined => {
+  const i = rapports.findIndex((r) => r.semaine_id === semaine_id);
+  return i >= 0 ? rapports[i + 1] : undefined; // le plus récent d'abord
 };
 
 const variation = (r: RapportBrut, precedent?: RapportBrut): number | null =>
@@ -66,12 +66,13 @@ function themesClasses(
 }
 
 export const apiService = {
-  async getRapports(): Promise<GetRapportsResponse> {
-    const rapports = RAPPORTS.map((r) => {
+  async getRapports(etab: string): Promise<GetRapportsResponse> {
+    const { rapports: liste, semaines } = donneesDe(etab);
+    const rapports = liste.map((r) => {
       const meteo = determineBusinessWeather(
-        r.pct_positif, r.pct_negatif, variation(r, rapportPrecedent(r.semaine_id)), r.nb_avis,
+        r.pct_positif, r.pct_negatif, variation(r, rapportPrecedent(liste, r.semaine_id)), r.nb_avis,
       );
-      const semaine = WEEKS_LIST.find((w) => w.id === r.semaine_id)!;
+      const semaine = semaines.find((w) => w.id === r.semaine_id)!;
       const [debut, fin] = semaine.dates.replace('Du ', '').split(' au ');
       return {
         semaine_id: r.semaine_id, debut, fin, nb_avis: r.nb_avis,
@@ -81,12 +82,13 @@ export const apiService = {
     return { nb: rapports.length, rapports };
   },
 
-  async getRapportDetail(semaine_id: string): Promise<WeeklyReport> {
-    const r = RAPPORTS.find((x) => x.semaine_id === semaine_id) || RAPPORTS[0];
-    const precedent = rapportPrecedent(r.semaine_id);
-    const semaine = WEEKS_LIST.find((w) => w.id === r.semaine_id)!;
+  async getRapportDetail(etab: string, semaine_id: string): Promise<WeeklyReport> {
+    const { rapports, semaines, avis: tous } = donneesDe(etab);
+    const r = rapports.find((x) => x.semaine_id === semaine_id) || rapports[0];
+    const precedent = rapportPrecedent(rapports, r.semaine_id);
+    const semaine = semaines.find((w) => w.id === r.semaine_id)!;
     const [debut, fin] = semaine.dates.replace('Du ', '').split(' au ');
-    const avis = reviews.filter((a) => a.semaine_id === r.semaine_id);
+    const avis = tous.filter((a) => a.semaine_id === r.semaine_id);
     const variationPts = variation(r, precedent);
     const meteo = determineBusinessWeather(r.pct_positif, r.pct_negatif, variationPts, r.nb_avis);
 
@@ -133,23 +135,27 @@ export const apiService = {
     };
   },
 
-  async getAvis(semaine_id: string): Promise<GetAvisResponse> {
-    const avis = reviews.filter((a) => a.semaine_id === semaine_id);
+  async getAvis(etab: string, semaine_id: string): Promise<GetAvisResponse> {
+    const avis = donneesDe(etab).avis.filter((a) => a.semaine_id === semaine_id);
     return { nb: avis.length, avis };
   },
 
-  async getLeaderboard(_categoryId: string, semaine_id: string): Promise<BusinessLeaderboardEntry[]> {
-    const report = await apiService.getRapportDetail(semaine_id);
-    return BUSINESSES.map((business) => ({
-      business,
-      nb_avis: report.nb_avis,
-      pct_positifs: report.pct_positifs,
-      pct_negatifs: report.pct_negatifs,
-      tendance: report.tendance,
-      variation_pts: report.variation_pts,
-      top_probleme: report.themes_negatifs[0]?.libelle || 'Aucun problème majeur',
-      top_force: report.themes_positifs[0]?.libelle || 'Satisfaction globale',
-      score_confiance: report.score_confiance_moyen,
+  /** Classement : chaque établissement sur sa semaine la plus récente. */
+  async getLeaderboard(categoryId: string): Promise<BusinessLeaderboardEntry[]> {
+    const liste = BUSINESSES.filter((b) => b.category === categoryId && jeu(b.id)?.rapports.length);
+    return Promise.all(liste.map(async (business) => {
+      const report = await apiService.getRapportDetail(business.id, jeu(business.id)!.semaines[0].id);
+      return {
+        business,
+        nb_avis: report.nb_avis,
+        pct_positifs: report.pct_positifs,
+        pct_negatifs: report.pct_negatifs,
+        tendance: report.tendance,
+        variation_pts: report.variation_pts,
+        top_probleme: report.themes_negatifs[0]?.libelle || 'Aucun problème majeur',
+        top_force: report.themes_positifs[0]?.libelle || 'Satisfaction globale',
+        score_confiance: report.score_confiance_moyen,
+      };
     }));
   },
 
