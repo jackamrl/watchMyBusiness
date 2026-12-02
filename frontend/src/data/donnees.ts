@@ -1,11 +1,13 @@
 /**
- * Données réelles du tableau de bord.
+ * Données du tableau de bord.
  *
- * `donnees-modele.json` est produit par `python -m nlp tableau-demo` dans le dépôt
- * watchMyBusiness : les vrais avis de L'As du Fallafel (Google Maps + TripAdvisor),
- * chacun classé par NOTRE modèle NLP (sentiment, humeur, thèmes, confiance), puis
- * agrégés par semaine avec les mêmes règles que le rapport du lundi.
- * Aucune donnée inventée : tout ce que l'interface affiche vient de ce fichier.
+ * Source principale : l'API locale `python -m nlp serveur-demo` (port 8010). Elle sert
+ * plusieurs restaurants, classés en direct par NOTRE modèle NLP, et la boucle de
+ * rétroaction (corrections → réentraînement → nouvelle version).
+ * Repli : `donnees-modele.json` (L'As du Fallafel seul), si l'API n'est pas lancée.
+ *
+ * Les exports `let` sont des liaisons vivantes : `appliquer()` les remplace et les
+ * composants relisent les nouvelles valeurs au rendu suivant.
  */
 import {
   Business,
@@ -18,23 +20,30 @@ import {
 } from '../types';
 import brut from './donnees-modele.json';
 
+export const API = (import.meta as { env?: Record<string, string> }).env?.VITE_API_URL ?? 'http://localhost:8010';
+
 interface ThemeBrut {
   theme: string;
   libelle: string;
   polarite: 'positif' | 'negatif' | 'neutre';
 }
 
+export type SentimentBrut = 'POSITIF' | 'NEGATIF' | 'NEUTRE' | 'MIXTE';
+
 interface AvisBrut {
   review_id: string;
+  etablissement_id?: string;
   date_avis: string;
   note: number | null;
   texte: string;
-  source: 'Google' | 'TripAdvisor';
-  sentiment: 'POSITIF' | 'NEGATIF' | 'NEUTRE' | 'MIXTE';
+  source: string;
+  sentiment: SentimentBrut;
   humeur: Humeur | null;
   confiance: number;
   a_verifier: boolean;
   themes: ThemeBrut[];
+  corrige?: boolean;
+  prediction_modele?: { sentiment: SentimentBrut; humeur: Humeur | null };
 }
 
 interface ClassementBrut {
@@ -46,6 +55,7 @@ interface ClassementBrut {
 }
 
 export interface RapportBrut {
+  etablissement_id?: string;
   semaine_id: string;
   periode_debut: string;
   periode_fin: string;
@@ -60,6 +70,7 @@ export interface RapportBrut {
   pct_neutre: number;
   pct_mixte: number;
   nb_a_verifier: number;
+  nb_corriges?: number;
   tendance: 'positive' | 'negative' | 'mitigee' | 'aucune';
   top_negatifs: ClassementBrut[];
   top_positifs: ClassementBrut[];
@@ -68,17 +79,45 @@ export interface RapportBrut {
   modele: string;
 }
 
-const donnees = brut as unknown as {
+interface EtablissementBrut {
+  etablissement_id: string;
+  nom: string;
+  metier?: string;
+  type?: string;
+  type_libelle?: string;
+  ville?: string;
+  synthetique?: boolean;
+  nb_avis_total?: number;
+  note_moyenne?: number | null;
+  exactitude_modele?: { nb: number; sentiment: number; humeur: number } | null;
+}
+
+export interface Brut {
+  etablissements: EtablissementBrut[];
   modele: { version: string; seuil_confiance: number };
   rapports: RapportBrut[];
   avis: AvisBrut[];
-};
+}
 
-export const MODELE = donnees.modele;
-export const ETABLISSEMENT_ID = 'as-du-fallafel';
+export interface Semaine {
+  id: string;
+  label: string;
+  dates: string;
+  isCurrent: boolean;
+}
+
+export interface JeuEtablissement {
+  rapports: RapportBrut[]; // les plus récents d'abord
+  semaines: Semaine[];
+  avis: Review[];
+  tendances: WeeklyTrendPoint[];
+  dernierAvis: string;
+  fiche: EtablissementBrut;
+}
+
 const NB_SEMAINES = 12;
 
-const SENTIMENTS: Record<AvisBrut['sentiment'], SentimentType> = {
+const SENTIMENTS: Record<SentimentBrut, SentimentType> = {
   POSITIF: 'POSITIVE',
   NEGATIF: 'NEGATIVE',
   NEUTRE: 'NEUTRAL',
@@ -107,68 +146,114 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
-export const BUSINESSES: Business[] = [
-  {
-    id: ETABLISSEMENT_ID,
-    name: "L'As du Fallafel",
-    category: 'restaurants',
+const FICHES_CONNUES: Record<string, Partial<Business>> = {
+  'as-du-fallafel': {
     city: 'Paris 4e (Le Marais)',
     rating: 4.3,
     totalReviews: 14741,
     address: '34 Rue des Rosiers, 75004 Paris',
   },
-];
+};
 
 const moisCourt = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 
-/** Rapports des 12 dernières semaines, la plus récente en premier. */
-export const RAPPORTS: RapportBrut[] = [...donnees.rapports]
-  .sort((a, b) => b.periode_debut.localeCompare(a.periode_debut))
-  .slice(0, NB_SEMAINES);
+export let MODELE: Brut['modele'] = { version: '', seuil_confiance: 0 };
+export let BUSINESSES: Business[] = [];
+export let SOURCE: 'api' | 'fichier' = 'fichier';
+let JEUX: Record<string, JeuEtablissement> = {};
 
-export const WEEKS_LIST = RAPPORTS.map((r, i) => ({
-  id: r.semaine_id,
-  label: `Semaine ${r.semaine_id}`,
-  dates: `Du ${moisCourt(r.periode_debut)} au ${moisCourt(r.periode_fin)}`,
-  isCurrent: i === 0,
-}));
-
-const semaineDe = (iso: string) =>
-  RAPPORTS.find((r) => r.periode_debut <= iso && iso <= r.periode_fin)?.semaine_id;
-
-/** Identifiant court et anonyme d'un avis, cité par l'assistant : AV-0001… */
-export const INITIAL_REVIEWS: Review[] = donnees.avis
-  .filter((a) => semaineDe(a.date_avis))
-  .sort((a, b) => a.date_avis.localeCompare(b.date_avis))
-  .map((a, i) => ({
-    avis_id: a.review_id,
-    date: `${a.date_avis}T12:00:00`,
-    semaine_id: semaineDe(a.date_avis)!,
-    client_id: `AV-${String(i + 1).padStart(4, '0')}`,
-    etablissement_id: ETABLISSEMENT_ID,
-    note_google: a.note ?? 0,
-    texte: a.texte,
-    sentiment: SENTIMENTS[a.sentiment],
-    score: a.confiance,
-    themes: a.themes.map((t) => t.libelle),
-    themes_detail: a.themes.map((t) => ({ libelle: t.libelle, polarite: t.polarite })),
-    humeur: a.humeur,
-    a_verifier: a.a_verifier,
-    source: a.source,
+function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string): JeuEtablissement {
+  const id = fiche.etablissement_id;
+  const rapports = donnees.rapports
+    .filter((r) => (r.etablissement_id ?? defaut) === id)
+    .sort((a, b) => b.periode_debut.localeCompare(a.periode_debut))
+    .slice(0, NB_SEMAINES);
+  const semaines = rapports.map((r, i) => ({
+    id: r.semaine_id,
+    label: `Semaine ${r.semaine_id}`,
+    dates: `Du ${moisCourt(r.periode_debut)} au ${moisCourt(r.periode_fin)}`,
+    isCurrent: i === 0,
   }));
+  const semaineDe = (iso: string) =>
+    rapports.find((r) => r.periode_debut <= iso && iso <= r.periode_fin)?.semaine_id;
+  const brutsEtab = donnees.avis.filter((a) => (a.etablissement_id ?? defaut) === id);
+  const avis: Review[] = brutsEtab
+    .filter((a) => semaineDe(a.date_avis))
+    .sort((a, b) => a.date_avis.localeCompare(b.date_avis))
+    .map((a, i) => ({
+      avis_id: a.review_id,
+      date: `${a.date_avis}T12:00:00`,
+      semaine_id: semaineDe(a.date_avis)!,
+      client_id: `AV-${String(i + 1).padStart(4, '0')}`,
+      etablissement_id: id,
+      note_google: a.note ?? 0,
+      texte: a.texte,
+      sentiment: SENTIMENTS[a.sentiment],
+      score: a.confiance,
+      themes: a.themes.map((t) => t.libelle),
+      themes_detail: a.themes.map((t) => ({ libelle: t.libelle, polarite: t.polarite })),
+      humeur: a.humeur,
+      a_verifier: a.a_verifier,
+      source: a.source,
+      corrige: a.corrige,
+      prediction_modele: a.prediction_modele
+        ? { sentiment: SENTIMENTS[a.prediction_modele.sentiment], humeur: a.prediction_modele.humeur }
+        : undefined,
+    }));
+  return {
+    rapports,
+    semaines,
+    avis,
+    tendances: [...rapports].reverse().map((r) => ({
+      semaine_id: r.semaine_id,
+      label: r.semaine_id.slice(5),
+      pct_positifs: r.nb_avis ? r.pct_positif : null,
+      pct_negatifs: r.nb_avis ? r.pct_negatif : null,
+      nb_avis: r.nb_avis,
+    })),
+    dernierAvis: brutsEtab.reduce((max, a) => (a.date_avis > max ? a.date_avis : max), ''),
+    fiche,
+  };
+}
 
-export const HISTORICAL_TRENDS_BY_BUSINESS: Record<string, WeeklyTrendPoint[]> = {
-  [ETABLISSEMENT_ID]: [...RAPPORTS].reverse().map((r) => ({
-    semaine_id: r.semaine_id,
-    label: r.semaine_id.slice(5),
-    pct_positifs: r.nb_avis ? r.pct_positif : null,
-    pct_negatifs: r.nb_avis ? r.pct_negatif : null,
-    nb_avis: r.nb_avis,
-  })),
-};
+/** Remplace toutes les données (au chargement, puis à chaque rafraîchissement). */
+export function appliquer(donnees: Brut, source: 'api' | 'fichier'): void {
+  const defaut = donnees.etablissements[0]?.etablissement_id ?? 'as-du-fallafel';
+  MODELE = donnees.modele;
+  SOURCE = source;
+  JEUX = Object.fromEntries(
+    donnees.etablissements.map((f) => [f.etablissement_id, construireJeu(f, donnees, defaut)]),
+  );
+  BUSINESSES = donnees.etablissements.map((f) => ({
+    id: f.etablissement_id,
+    name: f.nom,
+    category: 'restaurants',
+    city: f.ville ?? 'Paris',
+    rating: f.note_moyenne ?? FICHES_CONNUES[f.etablissement_id]?.rating ?? 0,
+    totalReviews: FICHES_CONNUES[f.etablissement_id]?.totalReviews ?? f.nb_avis_total ?? 0,
+    address: FICHES_CONNUES[f.etablissement_id]?.address ?? '',
+    ...FICHES_CONNUES[f.etablissement_id],
+    typeLibelle: f.type_libelle,
+    synthetique: !!f.synthetique,
+    exactitude: f.exactitude_modele ?? null,
+  }));
+}
 
-export const DERNIER_AVIS = donnees.avis.reduce(
-  (max, a) => (a.date_avis > max ? a.date_avis : max),
-  '',
-);
+export function jeu(etablissementId: string): JeuEtablissement | undefined {
+  return JEUX[etablissementId];
+}
+
+/** Données servies par l'API locale ; `false` si elle ne répond pas. */
+export async function chargerDepuisApi(): Promise<boolean> {
+  try {
+    const r = await fetch(`${API}/api/demo/tableau`);
+    if (!r.ok) return false;
+    appliquer((await r.json()) as Brut, 'api');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+appliquer(brut as unknown as Brut, 'fichier');

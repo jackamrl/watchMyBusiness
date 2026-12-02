@@ -1,20 +1,23 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
-import { WEEKS_LIST } from '../data/donnees';
+import { Semaine } from '../data/donnees';
 
 interface WeekSelectorProps {
+  weeks: Semaine[];
   currentWeekId: string;
   onSelectWeek: (weekId: string) => void;
   reviewCount?: number;
 }
 
 export const WeekSelector: React.FC<WeekSelectorProps> = ({
+  weeks: WEEKS_LIST,
   currentWeekId,
   onSelectWeek,
   reviewCount,
 }) => {
   const currentIndex = WEEKS_LIST.findIndex((w) => w.id === currentWeekId);
   const currentWeek = WEEKS_LIST[currentIndex] || WEEKS_LIST[0];
+  if (!currentWeek) return null;
 
   const hasNext = currentIndex > 0; // closer to current (W42 is index 0)
   const hasPrev = currentIndex < WEEKS_LIST.length - 1; // older
