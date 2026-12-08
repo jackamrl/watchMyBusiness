@@ -3,9 +3,9 @@ import { Sun, Moon, LogOut, Radio, RefreshCw } from 'lucide-react';
 import { WatchyEyeLogo } from './WatchyEyeLogo';
 import { CategorySelector } from './CategorySelector';
 import { BusinessSelector } from './BusinessSelector';
-import { WeekSelector } from './WeekSelector';
+import { WeekSelector, WeekOption } from './WeekSelector';
 import { CategoryId } from '../types';
-import { Semaine } from '../data/donnees';
+import { MoteurAnalyse } from '../services/api';
 
 interface TopBarProps {
   selectedCategory: CategoryId;
@@ -14,8 +14,7 @@ interface TopBarProps {
   onSelectBusiness: (id: string) => void;
   selectedWeekId: string;
   onSelectWeek: (id: string) => void;
-  weeks: Semaine[];
-  onAddBusiness?: () => void;
+  weeks: WeekOption[];
   reviewCount: number;
   lastCollectTime: string;
   isDarkMode: boolean;
@@ -23,6 +22,8 @@ interface TopBarProps {
   userEmail: string;
   onLogout: () => void;
   onManualTriggerCollect?: () => void;
+  moteur: MoteurAnalyse;
+  onSelectMoteur: (moteur: MoteurAnalyse) => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -33,7 +34,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   selectedWeekId,
   onSelectWeek,
   weeks,
-  onAddBusiness,
   reviewCount,
   lastCollectTime,
   isDarkMode,
@@ -41,6 +41,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   userEmail,
   onLogout,
   onManualTriggerCollect,
+  moteur,
+  onSelectMoteur,
 }) => {
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors">
@@ -133,18 +135,43 @@ export const TopBar: React.FC<TopBarProps> = ({
               currentCategoryId={selectedCategory}
               selectedBusinessId={selectedBusinessId}
               onSelectBusiness={onSelectBusiness}
-              onAddBusiness={onAddBusiness}
             />
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5">
+              <button
+                type="button"
+                onClick={() => onSelectMoteur('maison')}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                  moteur === 'maison'
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+                title="Analyses de notre modèle NLP (Transformer from scratch)"
+              >
+                Notre modèle
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectMoteur('gemini')}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                  moteur === 'gemini'
+                    ? 'bg-amber-500 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+                title="Analyses Gemini (référence)"
+              >
+                Gemini
+              </button>
+            </div>
             <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               Période :
             </span>
             <WeekSelector
-              weeks={weeks}
               currentWeekId={selectedWeekId}
               onSelectWeek={onSelectWeek}
+              weeks={weeks}
               reviewCount={reviewCount}
             />
           </div>

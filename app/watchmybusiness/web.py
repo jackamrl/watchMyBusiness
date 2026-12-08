@@ -35,6 +35,16 @@ STATIQUE = Path(__file__).parent / "static"
 DUREE_CACHE_S = 300
 SENTIMENTS = {"POSITIF", "NEGATIF", "NEUTRE", "MIXTE"}
 SEUIL = float(os.environ.get("SEUIL_CONFIANCE", "0.92"))  # sous ce seuil : « à vérifier »
+# Version d'analyses à privilégier dans le tableau de bord (ex. fallafel-v3+fallafel-v4).
+VERSION_MAISON = os.environ.get("VERSION_MODELE", "fallafel-v3+fallafel-v4").strip()
+VERSION_GEMINI = "v1"
+
+
+def version_pour(moteur: str | None) -> str:
+    """maison → NLP fait main ; gemini → analyses Gemini (version_prompt=v1)."""
+    if (moteur or "maison").lower() == "gemini":
+        return VERSION_GEMINI
+    return VERSION_MAISON or VERSION_GEMINI
 
 
 try:
@@ -92,28 +102,34 @@ def etablissements(cfg) -> list[dict]:
     )
 
 
-def liste_rapports(cfg, etab: str, limite: int) -> list[dict]:
+def liste_rapports(cfg, etab: str, limite: int, moteur: str | None = None) -> list[dict]:
+    version = version_pour(moteur)
+    parametres: dict[str, Any] = {"etab": etab, "limite": limite, "version": version}
     lignes = entrepot.requete(
         cfg,
         f"""
         SELECT semaine_id, periode_debut, periode_fin, nb_avis, nb_analyses,
-               note_moyenne, pct_positif, pct_negatif, pct_neutre, pct_mixte, tendance
+               note_moyenne, pct_positif, pct_negatif, pct_neutre, pct_mixte, tendance,
+               modele, version_prompt
         FROM {cfg.table('rapports_hebdo')}
-        WHERE etablissement_id = @etab
+        WHERE etablissement_id = @etab AND version_prompt = @version
+          AND IFNULL(nb_avis, 0) > 0
         ORDER BY periode_debut DESC
         LIMIT @limite
         """,
-        {"etab": etab, "limite": limite},
+        parametres,
     )
     return [serialisable(l) for l in lignes]
 
 
-def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
+def detail_rapport(cfg, etab: str, semaine_id: str, moteur: str | None = None) -> dict | None:
+    version = version_pour(moteur)
     lignes = entrepot.requete(
         cfg,
         f"SELECT * FROM {cfg.table('rapports_hebdo')} "
-        "WHERE etablissement_id = @etab AND semaine_id = @semaine",
-        {"etab": etab, "semaine": semaine_id},
+        "WHERE etablissement_id = @etab AND semaine_id = @semaine "
+        "AND version_prompt = @version",
+        {"etab": etab, "semaine": semaine_id, "version": version},
     )
     if not lignes:
         return None
@@ -123,8 +139,8 @@ def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
     precedent = entrepot.requete(
         cfg,
         f"SELECT semaine_id, pct_positif, note_moyenne FROM {cfg.table('rapports_hebdo')} "
-        "WHERE etablissement_id = @etab AND periode_debut = @debut",
-        {"etab": etab, "debut": debut - timedelta(days=7)},
+        "WHERE etablissement_id = @etab AND periode_debut = @debut AND version_prompt = @version",
+        {"etab": etab, "debut": debut - timedelta(days=7), "version": version},
     )
     r["comparaison_semaine_precedente"] = (
         {
@@ -135,11 +151,13 @@ def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
         else None
     )
 
+    est_maison = version != VERSION_GEMINI
+    table_volume = cfg.table("avis_historique") if est_maison else cfg.table("avis_bruts")
     par_jour = {
-        l["date_avis"].isoformat(): l["nb"]
+        (l["date_avis"].isoformat() if hasattr(l["date_avis"], "isoformat") else str(l["date_avis"])): l["nb"]
         for l in entrepot.requete(
             cfg,
-            f"SELECT date_avis, COUNT(*) AS nb FROM {cfg.table('avis_bruts')} "
+            f"SELECT date_avis, COUNT(*) AS nb FROM {table_volume} "
             "WHERE etablissement_id = @etab AND date_avis BETWEEN @debut AND @fin GROUP BY 1",
             {"etab": etab, "debut": debut, "fin": fin},
         )
@@ -152,37 +170,46 @@ def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
         for i in range((fin - debut).days + 1)
     ]
 
+    version = r.get("version_prompt") or version
+    p = {"etab": etab, "version": version, "debut": debut, "fin": fin}
+    est_maison = version != VERSION_GEMINI
+    table_a = cfg.table("analyses_maison") if est_maison else cfg.table("avis_analyses")
+    table_h = cfg.table("avis_historique") if est_maison else cfg.table("avis_bruts")
+    filtre = "a.etablissement_id = @etab AND a.date_avis BETWEEN @debut AND @fin"
+    if not est_maison:
+        filtre += " AND a.version_prompt = @version"
+
     citations: dict[tuple[str, str], list[dict]] = {}
     for l in entrepot.requete(
         cfg,
         f"""
-        SELECT t.theme, t.polarite, t.extrait
-        FROM {cfg.table('avis_analyses')} a, UNNEST(a.themes) t
-        WHERE a.etablissement_id = @etab AND a.version_prompt = @version
-          AND a.date_avis BETWEEN @debut AND @fin AND t.extrait != ''
-        QUALIFY ROW_NUMBER() OVER (PARTITION BY t.theme, t.polarite ORDER BY ABS(a.score) DESC) <= 2
+        SELECT t.theme, t.polarite, LEFT(h.texte, 160) AS extrait, a.score
+        FROM {table_a} a
+        JOIN {table_h} h USING (review_id)
+        , UNNEST(a.themes) t
+        WHERE {filtre} AND h.texte IS NOT NULL AND t.polarite != 'absent'
+        QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY t.theme, t.polarite ORDER BY ABS(IFNULL(a.score, 0)) DESC
+        ) <= 2
         """,
-        {"etab": etab, "version": r.get("version_prompt") or "v1", "debut": debut, "fin": fin},
+        p,
     ):
         citations.setdefault((l["theme"], l["polarite"]), []).append({"extrait": l["extrait"]})
 
-    filtre = "a.etablissement_id = @etab AND a.version_prompt = @version " \
-             "AND a.date_avis BETWEEN @debut AND @fin"
-    p = {"etab": etab, "version": r.get("version_prompt") or "v1", "debut": debut, "fin": fin}
     r["humeurs"] = entrepot.requete(
-        cfg, f"SELECT humeur, COUNT(*) AS nb FROM {cfg.table('avis_analyses')} a "
+        cfg, f"SELECT humeur, COUNT(*) AS nb FROM {table_a} a "
              f"WHERE {filtre} AND humeur IS NOT NULL GROUP BY 1 ORDER BY nb DESC", p)
     matrice: dict[str, dict] = {}
     for l in entrepot.requete(
-        cfg, f"SELECT t.theme, t.polarite, COUNT(*) AS nb FROM {cfg.table('avis_analyses')} a, "
-             f"UNNEST(a.themes) t WHERE {filtre} GROUP BY 1, 2", p):
+        cfg, f"SELECT t.theme, t.polarite, COUNT(*) AS nb FROM {table_a} a, "
+             f"UNNEST(a.themes) t WHERE {filtre} AND t.polarite != 'absent' GROUP BY 1, 2", p):
         ligne = matrice.setdefault(l["theme"], {"theme": l["theme"], "positif": 0, "negatif": 0,
                                                 "neutre": 0,
                                                 "libelle": taxonomie.libelle(l["theme"])})
         ligne[l["polarite"]] = l["nb"]
     r["themes_matrice"] = list(matrice.values())
     r["nb_a_verifier"] = entrepot.requete(
-        cfg, f"SELECT COUNTIF(confiance < @seuil) AS nb FROM {cfg.table('avis_analyses')} a "
+        cfg, f"SELECT COUNTIF(IFNULL(confiance, 1) < @seuil) AS nb FROM {table_a} a "
              f"WHERE {filtre}", {**p, "seuil": SEUIL})[0]["nb"]
 
     for cle, polarite in (("top_negatifs", "negatif"), ("top_positifs", "positif")):
@@ -194,37 +221,69 @@ def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
     return r
 
 
-def liste_avis(cfg, etab: str, debut: date, fin: date, sentiment: str | None) -> list[dict]:
+def liste_avis(cfg, etab: str, debut: date, fin: date, sentiment: str | None,
+               moteur: str | None = None) -> list[dict]:
     parametres: dict[str, Any] = {"etab": etab, "debut": debut, "fin": fin}
+    version = version_pour(moteur)
     # La dernière correction du gérant écrase le label du modèle (affichage immédiat).
-    lignes = entrepot.requete(
-        cfg,
-        f"""
-        SELECT b.review_id, b.date_avis, b.note, b.texte, b.url_avis,
-               COALESCE(c.sentiment, a.sentiment) AS sentiment,
-               a.score, a.resume,
-               COALESCE(c.humeur, a.humeur) AS humeur,
-               IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
-               a.sentiment AS prediction_sentiment,
-               a.humeur AS prediction_humeur,
-               c.review_id IS NOT NULL AS corrige,
-               ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
-        FROM {cfg.table('avis_bruts')} b
-        LEFT JOIN (
-          SELECT * FROM {cfg.table('avis_analyses')}
-          QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY analyse_le DESC) = 1
-        ) a USING (review_id)
+    jointure_corrections = f"""
         LEFT JOIN (
           SELECT * FROM {cfg.table('corrections')}
           QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY corrige_le DESC) = 1
         ) c USING (review_id)
-        WHERE b.etablissement_id = @etab AND b.date_avis BETWEEN @debut AND @fin
-          AND b.texte IS NOT NULL
-        ORDER BY b.date_avis DESC, b.publie_le DESC
-        LIMIT 200
-        """,
-        parametres,
-    )
+    """
+    if version != VERSION_GEMINI:
+        lignes = entrepot.requete(
+            cfg,
+            f"""
+            SELECT h.review_id, h.date_avis, h.note, h.texte,
+                   CAST(NULL AS STRING) AS url_avis,
+                   COALESCE(c.sentiment, a.sentiment) AS sentiment,
+                   a.score, CAST(NULL AS STRING) AS resume,
+                   COALESCE(c.humeur, a.humeur) AS humeur,
+                   IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
+                   a.sentiment AS prediction_sentiment,
+                   a.humeur AS prediction_humeur,
+                   c.review_id IS NOT NULL AS corrige,
+                   ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
+            FROM {cfg.table('avis_historique')} h
+            JOIN {cfg.table('analyses_maison')} a USING (review_id)
+            {jointure_corrections}
+            WHERE h.etablissement_id = @etab AND h.date_avis BETWEEN @debut AND @fin
+              AND h.texte IS NOT NULL
+            ORDER BY h.date_avis DESC
+            LIMIT 200
+            """,
+            parametres,
+        )
+    else:
+        parametres["version"] = version
+        lignes = entrepot.requete(
+            cfg,
+            f"""
+            SELECT b.review_id, b.date_avis, b.note, b.texte, b.url_avis,
+                   COALESCE(c.sentiment, a.sentiment) AS sentiment,
+                   a.score, a.resume,
+                   COALESCE(c.humeur, a.humeur) AS humeur,
+                   IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
+                   a.sentiment AS prediction_sentiment,
+                   a.humeur AS prediction_humeur,
+                   c.review_id IS NOT NULL AS corrige,
+                   ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
+            FROM {cfg.table('avis_bruts')} b
+            LEFT JOIN (
+              SELECT * FROM {cfg.table('avis_analyses')}
+              WHERE version_prompt = @version
+              QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY analyse_le DESC) = 1
+            ) a USING (review_id)
+            {jointure_corrections}
+            WHERE b.etablissement_id = @etab AND b.date_avis BETWEEN @debut AND @fin
+              AND b.texte IS NOT NULL
+            ORDER BY b.date_avis DESC, b.publie_le DESC
+            LIMIT 200
+            """,
+            parametres,
+        )
     out = []
     for ligne in lignes:
         if sentiment and ligne.get("sentiment") != sentiment:
@@ -254,11 +313,13 @@ class SourceLocale:
     def etablissements(self) -> list[dict]:
         return self.donnees["etablissements"]
 
-    def liste_rapports(self, etab: str, limite: int) -> list[dict]:
+    def liste_rapports(self, etab: str, limite: int, moteur: str | None = None) -> list[dict]:
+        del moteur
         rapports = [r for r in self.donnees["rapports"] if r["etablissement_id"] == etab]
         return sorted(rapports, key=lambda r: r["periode_debut"], reverse=True)[:limite]
 
-    def detail_rapport(self, etab: str, semaine_id: str) -> dict | None:
+    def detail_rapport(self, etab: str, semaine_id: str, moteur: str | None = None) -> dict | None:
+        del moteur
         rapports = sorted((r for r in self.donnees["rapports"] if r["etablissement_id"] == etab),
                           key=lambda r: r["periode_debut"])
         for i, r in enumerate(rapports):
@@ -284,7 +345,8 @@ class SourceLocale:
         return None
 
     def liste_avis(self, etab: str, debut: date, fin: date, sentiment: str | None,
-                   a_verifier: bool = False) -> list[dict]:
+                   a_verifier: bool = False, moteur: str | None = None) -> list[dict]:
+        del moteur  # même jeu local quel que soit le moteur
         avis = [a for a in self.donnees["avis"]
                 if debut.isoformat() <= a["date_avis"] <= fin.isoformat()
                 and (not sentiment or a["sentiment"] == sentiment)
@@ -318,29 +380,30 @@ def creer_application():
         cfg = configuration.charger()
         source = SimpleNamespace(
             etablissements=lambda: etablissements(cfg),
-            liste_rapports=lambda e, n: liste_rapports(cfg, e, n),
-            detail_rapport=lambda e, s: detail_rapport(cfg, e, s),
-            liste_avis=lambda e, d, f, s, v=False: [
-                a for a in liste_avis(cfg, e, d, f, s) if not v or a["a_verifier"]])
+            liste_rapports=lambda e, n, m=None: liste_rapports(cfg, e, n, m),
+            detail_rapport=lambda e, s, m=None: detail_rapport(cfg, e, s, m),
+            liste_avis=lambda e, d, f, s, v=False, m=None: [
+                a for a in liste_avis(cfg, e, d, f, s, m) if not v or a["a_verifier"]])
 
     @app.get("/api/etablissements")
     def route_etablissements():
         return {"etablissements": _memoriser("etab", source.etablissements)}
 
     @app.get("/api/rapports")
-    def route_rapports(etablissement: str, limite: int = Query(12, ge=1, le=52)):
+    def route_rapports(etablissement: str, limite: int = Query(12, ge=1, le=52),
+                       moteur: str = Query("maison")):
         return {
             "rapports": _memoriser(
-                f"liste:{etablissement}:{limite}",
-                lambda: source.liste_rapports(etablissement, limite),
+                f"liste:{etablissement}:{limite}:{moteur}",
+                lambda: source.liste_rapports(etablissement, limite, moteur),
             )
         }
 
     @app.get("/api/rapports/{semaine_id}")
-    def route_rapport(semaine_id: str, etablissement: str):
+    def route_rapport(semaine_id: str, etablissement: str, moteur: str = Query("maison")):
         r = _memoriser(
-            f"detail:{etablissement}:{semaine_id}",
-            lambda: source.detail_rapport(etablissement, semaine_id),
+            f"detail:{etablissement}:{semaine_id}:{moteur}",
+            lambda: source.detail_rapport(etablissement, semaine_id, moteur),
         )
         if r is None:
             raise HTTPException(404, f"rapport {semaine_id} introuvable")
@@ -348,14 +411,14 @@ def creer_application():
 
     @app.get("/api/avis")
     def route_avis(etablissement: str, debut: date, fin: date, sentiment: str | None = None,
-                   a_verifier: bool = False):
+                   a_verifier: bool = False, moteur: str = Query("maison")):
         if sentiment and sentiment not in SENTIMENTS:
             raise HTTPException(400, f"sentiment inconnu : {sentiment}")
         if (fin - debut).days > 62:
             raise HTTPException(400, "période limitée à 62 jours")
         avis = _memoriser(
-            f"avis:{etablissement}:{debut}:{fin}:{sentiment}:{a_verifier}",
-            lambda: source.liste_avis(etablissement, debut, fin, sentiment, a_verifier),
+            f"avis:{etablissement}:{debut}:{fin}:{sentiment}:{a_verifier}:{moteur}",
+            lambda: source.liste_avis(etablissement, debut, fin, sentiment, a_verifier, moteur),
         )
         return {"nb": len(avis), "avis": avis}
 

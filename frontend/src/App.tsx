@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   MessageSquare,
   ThumbsUp,
@@ -13,8 +13,6 @@ import {
   Bot,
   LayoutDashboard,
   Layers,
-  BrainCircuit,
-  X,
 } from 'lucide-react';
 import {
   CategoryId,
@@ -23,20 +21,9 @@ import {
   BusinessLeaderboardEntry,
   WeeklyTrendPoint,
 } from './types';
-import {
-  BUSINESSES,
-  CATEGORIES,
-  MODELE,
-  SOURCE,
-  SentimentBrut,
-  chargerDepuisApi,
-  jeu,
-} from './data/donnees';
-import { apiService } from './services/api';
-import { boucle, EtatBoucle } from './services/boucle';
-import { Humeur } from './types';
-import { ApprentissagePanel } from './components/ApprentissagePanel';
-import { AjoutRestaurantModal } from './components/AjoutRestaurantModal';
+import { BUSINESSES, CATEGORIES, MODELE } from './data/donnees';
+import { apiService, getMoteur, setMoteur, MoteurAnalyse } from './services/api';
+import { WeekOption } from './components/WeekSelector';
 import { TopBar } from './components/TopBar';
 import { BusinessWeather } from './components/BusinessWeather';
 import { KpiCard } from './components/KpiCard';
@@ -56,16 +43,9 @@ export default function App() {
   // Navigation & selection state
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('restaurants');
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>('as-du-fallafel');
-  const [selectedWeekId, setSelectedWeekId] = useState<string>(jeu('as-du-fallafel')?.semaines[0]?.id ?? '');
-
-  // Données vivantes (API locale) et boucle d'apprentissage
-  const [dataVersion, setDataVersion] = useState(0);
-  const [apiOk, setApiOk] = useState(false);
-  const [etatBoucle, setEtatBoucle] = useState<EtatBoucle | null>(null);
-  const [occupe, setOccupe] = useState(false);
-  const [ajoutOuvert, setAjoutOuvert] = useState(false);
-  const [annonce, setAnnonce] = useState<{ texte: string; ton: 'ok' | 'info' | 'alerte' } | null>(null);
-  const dernierNumero = useRef<number | null>(null);
+  const [selectedWeekId, setSelectedWeekId] = useState<string>('');
+  const [weeks, setWeeks] = useState<WeekOption[]>([]);
+  const [moteur, setMoteurState] = useState<MoteurAnalyse>(getMoteur());
   const [onlyToVerify, setOnlyToVerify] = useState<boolean>(false);
 
   // Active filters and UI state
@@ -74,11 +54,7 @@ export default function App() {
   const [isWatchyOpen, setIsWatchyOpen] = useState<boolean>(true);
   const [activeDraftReview, setActiveDraftReview] = useState<Review | null>(null);
   const [toast, setToast] = useState<NotificationToastData | null>(null);
-  const dernierAvis = jeu(selectedBusinessId)?.dernierAvis;
-  const lastCollectTime = dernierAvis
-    ? new Date(`${dernierAvis}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
-    : '—';
-  const semaines = jeu(selectedBusinessId)?.semaines ?? [];
+  const [lastCollectTime, setLastCollectTime] = useState<string>('—');
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [userEmail, setUserEmail] = useState<string>('gerant@watchmybusiness.fr');
@@ -91,6 +67,11 @@ export default function App() {
   const [historicalTrends, setHistoricalTrends] = useState<WeeklyTrendPoint[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const handleSelectMoteur = (m: MoteurAnalyse) => {
+    setMoteur(m);
+    setMoteurState(m);
+  };
+
   // Apply dark mode class to document
   useEffect(() => {
     if (isDarkMode) {
@@ -100,125 +81,67 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  const rafraichir = useCallback(async () => {
-    const ok = await chargerDepuisApi();
-    setApiOk(ok);
-    setDataVersion((v) => v + 1);
-    return ok;
-  }, []);
-
-  // Au démarrage : données de l'API locale si elle tourne (sinon le fichier embarqué)
+  // Semaines disponibles selon le moteur (maison / Gemini)
   useEffect(() => {
-    rafraichir();
-  }, [rafraichir]);
-
-  // Boucle : on suit l'état du modèle ; une nouvelle version → le tableau se rafraîchit
-  useEffect(() => {
-    if (!apiOk) return;
-    let actif = true;
-    const suivre = async () => {
+    let ignore = false;
+    (async () => {
       try {
-        const e = await boucle.etat();
-        if (!actif) return;
-        setEtatBoucle(e);
-        const numero = e.dernier?.numero ?? 0;
-        if (dernierNumero.current === null) {
-          dernierNumero.current = numero;
-        } else if (numero !== dernierNumero.current && !e.en_cours) {
-          dernierNumero.current = numero;
-          if (e.version !== MODELE.version) await rafraichir();
-          const d = e.dernier;
-          if (d) {
-            setAnnonce(d.accepte
-              ? { ton: 'ok', texte: `Nouvelle version en service : ${d.version}. ${d.apprises_apres} corrections sur ${d.nb_corrections} apprises (${d.apprises_avant} avant) ; tous les avis ont été reclassés.` }
-              : { ton: 'alerte', texte: `Version refusée par le garde-fou : ${d.raison ?? 'la validation recule'}.` });
-          }
+        const liste = await apiService.getRapports();
+        if (ignore) return;
+        const options: WeekOption[] = liste.rapports.map((r) => ({
+          id: r.semaine_id,
+          label: `Semaine ${r.semaine_id}`,
+          dates: `Du ${r.debut} au ${r.fin}`,
+        }));
+        setWeeks(options);
+        setHistoricalTrends(
+          liste.rapports
+            .slice()
+            .reverse()
+            .map((r) => ({
+              semaine_id: r.semaine_id,
+              label: r.semaine_id.replace(/^\d{4}-/, ''),
+              pct_positifs: r.pct_positifs,
+              pct_negatifs: r.pct_negatifs,
+              nb_avis: r.nb_avis,
+            })),
+        );
+        if (options.length && (!selectedWeekId || !options.some((w) => w.id === selectedWeekId))) {
+          setSelectedWeekId(options[0].id);
         }
-      } catch {
-        /* API arrêtée : on garde les dernières données */
+        if (liste.rapports[0]) setLastCollectTime(liste.rapports[0].fin);
+      } catch (err) {
+        console.error('Erreur chargement semaines:', err);
       }
-    };
-    suivre();
-    const id = window.setInterval(suivre, 3000);
+    })();
     return () => {
-      actif = false;
-      window.clearInterval(id);
+      ignore = true;
     };
-  }, [apiOk, rafraichir]);
-
-  // Semaine valide pour l'établissement choisi (chaque restaurant a ses semaines)
-  useEffect(() => {
-    if (selectedBusinessId === 'all') return;
-    const liste = jeu(selectedBusinessId)?.semaines ?? [];
-    if (liste.length && !liste.some((w) => w.id === selectedWeekId)) {
-      setSelectedWeekId(liste[0].id);
-    }
-  }, [selectedBusinessId, selectedWeekId, dataVersion]);
+  }, [moteur]);
 
   // Load report and reviews
   const loadData = useCallback(async () => {
+    if (!selectedWeekId) return;
     setIsLoading(true);
     try {
+      const rep = await apiService.getRapportDetail(selectedWeekId);
+      setReport(rep);
+      const avisRes = await apiService.getAvis(selectedWeekId);
+      setReviews(avisRes.avis);
       if (selectedBusinessId === 'all') {
-        const lb = await apiService.getLeaderboard(selectedCategory);
+        const lb = await apiService.getLeaderboard(selectedCategory, selectedWeekId);
         setLeaderboard(lb);
-        const tous = await Promise.all(lb.map((e) =>
-          apiService.getAvis(e.business.id, jeu(e.business.id)!.semaines[0].id)));
-        setReviews(tous.flatMap((r) => r.avis));
-        setReport(null);
-        setHistoricalTrends([]);
-        return;
       }
-      const j = jeu(selectedBusinessId);
-      if (!j || !j.semaines.some((w) => w.id === selectedWeekId)) return;
-      setReport(await apiService.getRapportDetail(selectedBusinessId, selectedWeekId));
-      setReviews((await apiService.getAvis(selectedBusinessId, selectedWeekId)).avis);
-      setHistoricalTrends(j.tendances);
     } catch (err) {
       console.error('Erreur chargement données:', err);
     } finally {
       setIsLoading(false);
     }
-  }, [selectedWeekId, selectedBusinessId, selectedCategory, dataVersion]);
+  }, [selectedWeekId, selectedBusinessId, selectedCategory, moteur]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
-
-  const versBrut: Record<string, SentimentBrut> = {
-    POSITIVE: 'POSITIF', NEGATIVE: 'NEGATIF', NEUTRAL: 'NEUTRE', MIXED: 'MIXTE',
-    POSITIF: 'POSITIF', NEGATIF: 'NEGATIF', NEUTRE: 'NEUTRE', MIXTE: 'MIXTE',
-  };
-  const corriger = async (review: Review, sentiment: SentimentBrut, humeur: Humeur) => {
-    try {
-      const pred = review.prediction_modele;
-      setEtatBoucle(await boucle.corriger(review.avis_id, sentiment, humeur, {
-        etablissement_id: selectedBusinessId,
-        texte: review.texte,
-        prediction: {
-          sentiment: versBrut[String(pred?.sentiment ?? review.sentiment)],
-          humeur: pred?.humeur ?? review.humeur,
-        },
-      }));
-      await rafraichir();
-    } catch (err) {
-      setAnnonce({ ton: 'alerte', texte: `Correction non enregistrée : ${(err as Error).message}` });
-    }
-  };
-
-  const action = async (f: () => Promise<unknown>, message?: string) => {
-    setOccupe(true);
-    try {
-      await f();
-      await rafraichir();
-      setEtatBoucle(await boucle.etat());
-      if (message) setAnnonce({ ton: 'info', texte: message });
-    } catch (err) {
-      setAnnonce({ ton: 'alerte', texte: (err as Error).message });
-    } finally {
-      setOccupe(false);
-    }
-  };
 
   // When category changes, auto-select first business of that category unless 'all'
   const handleSelectCategory = (catId: CategoryId) => {
@@ -289,44 +212,6 @@ export default function App() {
         }}
       />
 
-      {/* Annonces de la boucle d'apprentissage */}
-      {annonce && (
-        <div
-          role="status"
-          className={`fixed bottom-4 left-4 z-50 max-w-md flex items-start gap-2.5 p-3.5 rounded-2xl shadow-xl border text-sm ${
-            annonce.ton === 'ok'
-              ? 'bg-emerald-50 border-emerald-300 text-emerald-950 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-100'
-              : annonce.ton === 'alerte'
-              ? 'bg-rose-50 border-rose-300 text-rose-950 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-100'
-              : 'bg-indigo-50 border-indigo-300 text-indigo-950 dark:bg-indigo-950 dark:border-indigo-800 dark:text-indigo-100'
-          }`}
-        >
-          <BrainCircuit className="w-5 h-5 shrink-0 mt-0.5" />
-          <span className="flex-1">{annonce.texte}</span>
-          <button type="button" onClick={() => setAnnonce(null)} aria-label="Fermer" className="cursor-pointer opacity-60 hover:opacity-100">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      <AjoutRestaurantModal
-        isOpen={ajoutOuvert}
-        onClose={() => setAjoutOuvert(false)}
-        onCree={async (id, nb, typeLibelle) => {
-          await rafraichir();
-          setSelectedBusinessId(id);
-          setActiveThemeFilter(null);
-          const derniere = jeu(id)?.semaines[0]?.id;
-          if (derniere) setSelectedWeekId(derniere);
-          setAnnonce({
-            ton: 'info',
-            texte: nb > 0
-              ? `${typeLibelle} : ${nb} avis générés et classés par notre modèle.`
-              : (typeLibelle || 'Établissement créé. Collecte Apify en cours…'),
-          });
-        }}
-      />
-
       {/* Top Bar */}
       <TopBar
         selectedCategory={selectedCategory}
@@ -335,22 +220,21 @@ export default function App() {
         onSelectBusiness={(id) => {
           setSelectedBusinessId(id);
           setActiveThemeFilter(null);
-          const derniere = jeu(id)?.semaines[0]?.id;
-          if (derniere) setSelectedWeekId(derniere); // chaque restaurant s'ouvre sur sa dernière semaine
         }}
         selectedWeekId={selectedWeekId}
         onSelectWeek={(id) => {
           setSelectedWeekId(id);
           setActiveThemeFilter(null);
         }}
-        weeks={semaines}
-        onAddBusiness={apiOk ? () => setAjoutOuvert(true) : undefined}
+        weeks={weeks}
         reviewCount={report?.nb_avis ?? reviews.length}
         lastCollectTime={lastCollectTime}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         userEmail={userEmail}
         onLogout={() => setIsAuthenticated(false)}
+        moteur={moteur}
+        onSelectMoteur={handleSelectMoteur}
       />
 
       {/* Main Workspace Layout */}
@@ -436,14 +320,13 @@ export default function App() {
                 {report && (
                   <BusinessWeather
                     weekId={report.semaine_id}
-                    dates={`Du ${report.debut} au ${report.fin}`}
+                    dates={`Du ${report.debut} au ${report.fin} 2026`}
                     businessName={businessDisplayName}
                     meteo={report.meteo}
                     meteoLibelle={report.meteo_libelle}
                     variationPts={report.variation_pts}
                     tendance={report.tendance}
                     nbAvis={report.nb_avis}
-                    sources={currentBusiness?.synthetique ? 'avis générés pour la démo' : 'Google Maps et TripAdvisor'}
                   />
                 )}
 
@@ -539,28 +422,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Boucle d'apprentissage : corrections → réentraînement → nouvelle version */}
-                <ApprentissagePanel
-                  etat={etatBoucle}
-                  apiDisponible={apiOk}
-                  business={currentBusiness}
-                  occupe={occupe}
-                  onReentrainer={() => action(() => boucle.reentrainer(), 'Réentraînement lancé : le tableau se mettra à jour tout seul.')}
-                  onSimuler={() => action(
-                    async () => {
-                      const r = await boucle.simuler(selectedBusinessId, 10);
-                      if (!r.corriges) throw new Error('Aucune erreur du modèle à corriger sur ce restaurant.');
-                    },
-                    '10 avis corrigés (réponse connue des avis générés).',
-                  )}
-                  onReinitialiser={() => {
-                    if (window.confirm('Revenir au modèle de base ? Les corrections et les versions réentraînées seront effacées.')) {
-                      dernierNumero.current = null;
-                      action(() => boucle.reinitialiser(), 'Modèle de base remis en service.');
-                    }
-                  }}
-                />
-
                 {/* 3. Sentiment Donut & Daily Volume Chart */}
                 {report && (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -619,7 +480,6 @@ export default function App() {
                   onRespondWithWatchy={handleRespondWithWatchy}
                   onlyToVerify={onlyToVerify}
                   onToggleOnlyToVerify={() => setOnlyToVerify(!onlyToVerify)}
-                  onCorriger={apiOk ? corriger : undefined}
                 />
               </div>
             </>
@@ -629,7 +489,6 @@ export default function App() {
         {/* 3. Right Panel: The "Watchy" Agent */}
         {report && (
           <WatchyAgentPanel
-            key={`${selectedBusinessId}-${report.semaine_id}-${report.nb_avis}`}
             businessName={businessDisplayName}
             categoryLabel={currentCategory?.label || 'Commerce'}
             currentWeekLabel={selectedWeekId}
@@ -652,11 +511,11 @@ export default function App() {
             <span>• Satisfaction client, semaine après semaine</span>
           </div>
           <div className="flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400">
-            <span>Analyse : notre modèle NLP {MODELE.version}</span>
+            <span>
+              Analyse : {moteur === 'maison' ? `notre modèle NLP ${MODELE.version}` : 'Gemini 3.5 Flash'}
+            </span>
             <span>•</span>
-            <span>{currentBusiness?.synthetique ? 'Avis générés (démo)' : 'Collecte : Apify'}</span>
-            <span>•</span>
-            <span>{SOURCE === 'api' ? 'API locale, en direct' : 'Données embarquées'}</span>
+            <span>Collecte : Apify</span>
             <span>•</span>
             <span>Google Cloud</span>
           </div>

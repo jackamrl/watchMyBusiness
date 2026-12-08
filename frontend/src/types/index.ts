@@ -16,9 +16,6 @@ export interface Business {
   rating: number; // e.g. 4.3
   totalReviews: number; // e.g. 14741
   address: string;
-  typeLibelle?: string;
-  synthetique?: boolean; // avis générés pour la démo
-  exactitude?: { nb: number; sentiment: number; humeur: number } | null; // vérité connue
 }
 
 export type SentimentType = 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL' | 'MIXED';
@@ -37,10 +34,8 @@ export interface Review {
   themes_detail?: { libelle: string; polarite: 'positif' | 'negatif' | 'neutre' }[];
   humeur?: Humeur | null;
   a_verifier?: boolean; // confiance sous le seuil du modèle
-  source?: string; // Google, TripAdvisor, Démo (généré), Direct
+  source?: 'Google' | 'TripAdvisor';
   isNew?: boolean;
-  corrige?: boolean; // corrigé par le gérant : l'humain a le dernier mot
-  prediction_modele?: { sentiment: SentimentType; humeur: Humeur | null };
 }
 
 export type Humeur = 'joie' | 'satisfaction' | 'neutre' | 'deception' | 'frustration' | 'colere';

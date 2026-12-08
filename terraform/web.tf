@@ -86,6 +86,14 @@ resource "google_cloud_run_v2_service" "web" {
         value = var.version_modele
       }
       env {
+        name  = "MOTEUR_ANALYSE"
+        value = var.moteur_analyse
+      }
+      env {
+        name  = "SEUIL_CONFIANCE"
+        value = "0.92"
+      }
+      env {
         name  = "MODELE_MAISON"
         value = "gs://${google_storage_bucket.modeles.name}/${var.version_modele}/"
       }

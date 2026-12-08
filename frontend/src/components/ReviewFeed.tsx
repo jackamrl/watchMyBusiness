@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, ComponentProps } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Search,
   SlidersHorizontal,
@@ -29,7 +29,6 @@ interface ReviewFeedProps {
   onRespondWithWatchy: (review: Review) => void;
   onlyToVerify?: boolean;
   onToggleOnlyToVerify?: () => void;
-  onCorriger?: ComponentProps<typeof ReviewCard>['onCorriger'];
 }
 
 export const ReviewFeed: React.FC<ReviewFeedProps> = ({
@@ -40,7 +39,6 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
   onRespondWithWatchy,
   onlyToVerify = false,
   onToggleOnlyToVerify,
-  onCorriger,
 }) => {
   const [selectedSentiment, setSelectedSentiment] = useState<'ALL' | SentimentType>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -400,7 +398,6 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
             isHighlighted={highlightedClientId === review.client_id}
             highlightSearchTerm={searchQuery}
             onRespondWithWatchy={onRespondWithWatchy}
-            onCorriger={onCorriger}
           />
         ))}
 
