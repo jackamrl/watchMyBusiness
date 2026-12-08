@@ -1,0 +1,15 @@
+.venv/
+.git/
+.qodo/
+.ruff_cache/
+frontend/node_modules/
+frontend/dist/
+modeles/
+data/
+**/__pycache__/
+*.pyc
+.deploiement.log
+deploiement.log
+terraform/.terraform/
+agent-transcripts/
+docs/*.pptx

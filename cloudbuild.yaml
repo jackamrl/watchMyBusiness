@@ -1,0 +1,10 @@
+# Build depuis la racine du dépôt pour inclure `nlp/` (boucle de réentraînement).
+substitutions:
+  _IMAGE: "europe-west1-docker.pkg.dev/watch-my-business-512316/watchmybusiness/pipeline:latest"
+
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "-f", "app/Dockerfile", "."]
+
+images:
+  - "${_IMAGE}"

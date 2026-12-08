@@ -1,14 +1,20 @@
+# Contexte de build : racine du dépôt (voir deployer.ps1).
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY app/requirements.txt app/requirements-nlp.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+ && pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu -r requirements-nlp.txt \
+ && pip install --no-cache-dir numpy==2.2.6
 
-COPY watchmybusiness ./watchmybusiness
+COPY app/watchmybusiness ./watchmybusiness
+# Entraînement de la boucle de rétroaction (finetune léger).
+COPY nlp ./nlp
 
-RUN useradd --uid 10001 --no-create-home appli
+RUN useradd --uid 10001 --no-create-home appli \
+ && mkdir -p /tmp && chown -R appli:appli /tmp
 USER appli
 
 ENTRYPOINT ["python", "-m", "watchmybusiness"]
