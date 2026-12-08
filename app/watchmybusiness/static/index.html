@@ -28,6 +28,9 @@
         <span class="point"></span><span id="moteur-libelle">NLP maison</span>
       </span>
       <select id="selecteur-etablissement" aria-label="Choisir un établissement"></select>
+      <button type="button" id="btn-ajouter-etab" class="bouton-secondaire" title="Ajouter un établissement et lancer Apify">
+        + Établissement
+      </button>
       <select id="selecteur-semaine" aria-label="Choisir une semaine"></select>
     </div>
   </div>
@@ -164,6 +167,36 @@
     Apify · Cloud Storage · BigQuery · Cloud Run · Workflows · Cloud Scheduler · Terraform
   </footer>
 </main>
+
+<!-- Modal : nouvel établissement → BigQuery + collecte Apify -->
+<div id="modal-etab" class="modal masque" role="dialog" aria-modal="true" aria-labelledby="modal-etab-titre">
+  <form id="form-etab" class="modal-carte">
+    <div class="modal-entete">
+      <h2 id="modal-etab-titre">Ajouter un établissement</h2>
+      <button type="button" id="modal-etab-fermer" class="modal-fermer" aria-label="Fermer">×</button>
+    </div>
+    <p class="aide">
+      La fiche est créée tout de suite, puis la collecte Google Maps (Apify) démarre.
+      Les avis apparaissent en quelques minutes, puis l’analyse suit.
+    </p>
+    <label class="champ">
+      Nom
+      <input id="etab-nom" name="nom" required maxlength="60" placeholder="L'As du Fallafel">
+    </label>
+    <label class="champ">
+      URL Google Maps
+      <input id="etab-url" name="url_maps" required placeholder="https://www.google.com/maps/place/…">
+      <span class="aide">Préférez l’URL longue (avec !1s0x…). Les liens goo.gl sont résolus si possible.</span>
+    </label>
+    <label class="champ">
+      E-mail du gérant (optionnel)
+      <input id="etab-email" name="email_manager" type="email" placeholder="gerant@exemple.fr">
+    </label>
+    <p id="etab-erreur" class="erreur masque"></p>
+    <p id="etab-ok" class="ok masque"></p>
+    <button type="submit" id="etab-submit" class="bouton-principal">Créer et collecter les avis</button>
+  </form>
+</div>
 
 <script src="app.js"></script>
 </body>

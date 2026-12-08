@@ -185,9 +185,21 @@ export default function App() {
     loadData();
   }, [loadData]);
 
+  const versBrut: Record<string, SentimentBrut> = {
+    POSITIVE: 'POSITIF', NEGATIVE: 'NEGATIF', NEUTRAL: 'NEUTRE', MIXED: 'MIXTE',
+    POSITIF: 'POSITIF', NEGATIF: 'NEGATIF', NEUTRE: 'NEUTRE', MIXTE: 'MIXTE',
+  };
   const corriger = async (review: Review, sentiment: SentimentBrut, humeur: Humeur) => {
     try {
-      setEtatBoucle(await boucle.corriger(review.avis_id, sentiment, humeur));
+      const pred = review.prediction_modele;
+      setEtatBoucle(await boucle.corriger(review.avis_id, sentiment, humeur, {
+        etablissement_id: selectedBusinessId,
+        texte: review.texte,
+        prediction: {
+          sentiment: versBrut[String(pred?.sentiment ?? review.sentiment)],
+          humeur: pred?.humeur ?? review.humeur,
+        },
+      }));
       await rafraichir();
     } catch (err) {
       setAnnonce({ ton: 'alerte', texte: `Correction non enregistrée : ${(err as Error).message}` });
@@ -306,7 +318,12 @@ export default function App() {
           setActiveThemeFilter(null);
           const derniere = jeu(id)?.semaines[0]?.id;
           if (derniere) setSelectedWeekId(derniere);
-          setAnnonce({ ton: 'info', texte: `${typeLibelle} : ${nb} avis générés et classés par notre modèle.` });
+          setAnnonce({
+            ton: 'info',
+            texte: nb > 0
+              ? `${typeLibelle} : ${nb} avis générés et classés par notre modèle.`
+              : (typeLibelle || 'Établissement créé. Collecte Apify en cours…'),
+          });
         }}
       />
 

@@ -1,6 +1,6 @@
 """Point d'entrée unique de l'image : `python -m watchmybusiness <commande>`.
 
-Une seule image pour les trois Cloud Run Jobs (collecte, analyse, rapport) et
+Une seule image pour les jobs Cloud Run (collecte, analyse, rapport, boucle) et
 le service web : seul l'argument change.
 """
 
@@ -39,6 +39,7 @@ def main() -> int:
         help="ex. as-du-fallafel/2026-10-22/ (défaut : tout le dépôt)",
     )
     sous.add_parser("analyse")
+    sous.add_parser("boucle", help="réentraînement depuis les corrections + reclassement")
     sous.add_parser("web", help="tableau de bord + API (service Cloud Run)")
     p_rapport = sous.add_parser("rapport")
     p_rapport.add_argument("--date-fin", help="dimanche AAAA-MM-JJ (défaut : semaine écoulée)")
@@ -66,6 +67,10 @@ def main() -> int:
         return collecte.rejouer(cfg, arguments.prefixe)
     if arguments.job == "analyse":
         return analyse.executer(cfg)
+    if arguments.job == "boucle":
+        from . import boucle_cloud
+
+        return boucle_cloud.executer(cfg)
     return rapport.executer(cfg, arguments.date_fin, envoyer=not arguments.sans_email)
 
 

@@ -42,9 +42,16 @@ const HUMEURS = {
 /* Utilitaires                                                             */
 /* ---------------------------------------------------------------------- */
 
-async function appelApi(chemin) {
-  const reponse = await fetch(`/api${chemin}`);
-  if (!reponse.ok) throw new Error(`API ${reponse.status}`);
+async function appelApi(chemin, options = {}) {
+  const reponse = await fetch(`/api${chemin}`, options);
+  if (!reponse.ok) {
+    let detail = `API ${reponse.status}`;
+    try {
+      const corps = await reponse.json();
+      if (typeof corps.detail === "string") detail = corps.detail;
+    } catch { /* ignore */ }
+    throw new Error(detail);
+  }
   return reponse.json();
 }
 
@@ -433,26 +440,80 @@ async function chargerEtablissement(etablissementId) {
   await chargerSemaine(etat.rapports[0].semaine_id);
 }
 
+function remplirSelecteurEtablissements(etablissements, selectionId) {
+  const selecteur = $("selecteur-etablissement");
+  selecteur.innerHTML = "";
+  selecteur.classList.remove("masque");
+  etablissements.forEach((e) => {
+    const option = document.createElement("option");
+    option.value = e.etablissement_id;
+    option.textContent = e.nom;
+    if (e.etablissement_id === selectionId) option.selected = true;
+    selecteur.appendChild(option);
+  });
+}
+
 async function demarrer() {
   try {
     const { etablissements } = await appelApi("/etablissements");
-    const selecteur = $("selecteur-etablissement");
-    etablissements.forEach((e) => {
-      const option = document.createElement("option");
-      option.value = e.etablissement_id;
-      option.textContent = e.nom;
-      selecteur.appendChild(option);
-    });
-    if (etablissements.length <= 1) selecteur.classList.add("masque");
     if (etablissements.length === 0) {
       $("bandeau-vide").classList.remove("masque");
       return;
     }
+    remplirSelecteurEtablissements(etablissements, etablissements[0].etablissement_id);
     etat.nomEtablissement = etablissements[0].nom;
     await chargerEtablissement(etablissements[0].etablissement_id);
   } catch (erreur) {
     $("bandeau-vide").textContent = `Erreur de chargement : ${erreur.message}`;
     $("bandeau-vide").classList.remove("masque");
+  }
+}
+
+function ouvrirModalEtab() {
+  $("etab-erreur").classList.add("masque");
+  $("etab-ok").classList.add("masque");
+  $("modal-etab").classList.remove("masque");
+  $("etab-nom").focus();
+}
+
+function fermerModalEtab() {
+  $("modal-etab").classList.add("masque");
+}
+
+async function soumettreEtablissement(evenement) {
+  evenement.preventDefault();
+  const bouton = $("etab-submit");
+  const erreur = $("etab-erreur");
+  const ok = $("etab-ok");
+  erreur.classList.add("masque");
+  ok.classList.add("masque");
+  bouton.disabled = true;
+  bouton.textContent = "Création et lancement Apify…";
+  try {
+    const resultat = await appelApi("/etablissements", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nom: $("etab-nom").value.trim(),
+        url_maps: $("etab-url").value.trim(),
+        email_manager: $("etab-email").value.trim() || null,
+        metier: "restaurant",
+        collecter: true,
+      }),
+    });
+    ok.textContent = resultat.message || "Établissement créé. Collecte en cours…";
+    ok.classList.remove("masque");
+    const { etablissements } = await appelApi("/etablissements");
+    remplirSelecteurEtablissements(etablissements, resultat.etablissement_id);
+    etat.nomEtablissement = resultat.nom;
+    await chargerEtablissement(resultat.etablissement_id);
+    setTimeout(fermerModalEtab, 1800);
+  } catch (err) {
+    erreur.textContent = err.message;
+    erreur.classList.remove("masque");
+  } finally {
+    bouton.disabled = false;
+    bouton.textContent = "Créer et collecter les avis";
   }
 }
 
@@ -468,6 +529,13 @@ $("selecteur-etablissement").addEventListener("change", (e) => {
   etat.nomEtablissement = e.target.selectedOptions[0]?.textContent || "";
   chargerEtablissement(e.target.value);
 });
+
+$("btn-ajouter-etab").addEventListener("click", ouvrirModalEtab);
+$("modal-etab-fermer").addEventListener("click", fermerModalEtab);
+$("modal-etab").addEventListener("click", (e) => {
+  if (e.target === $("modal-etab")) fermerModalEtab();
+});
+$("form-etab").addEventListener("submit", soumettreEtablissement);
 
 $("selecteur-semaine").addEventListener("change", (e) => chargerSemaine(e.target.value));
 
@@ -485,10 +553,6 @@ $("recherche-avis").addEventListener("input", (e) => {
   etat.recherche = e.target.value;
   etat.nbAffiches = 20;
   afficherAvis();
-});
-
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-  if (etat.rapportCourant) afficherRapport(etat.rapportCourant);
 });
 
 demarrer();

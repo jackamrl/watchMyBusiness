@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import random
 import shutil
 import tempfile
@@ -132,7 +133,9 @@ class Boucle:
             etiq = {k: c[k] for k in ("sentiment", "humeur") if c.get(k)}
             lignes += [{"texte": c["texte"], "etiquette": etiq}] * REPETITIONS
         rng.shuffle(lignes)
-        f = Path(tempfile.mkstemp(prefix="boucle-", suffix=".jsonl")[1])
+        fd, nom = tempfile.mkstemp(prefix="boucle-", suffix=".jsonl")
+        os.close(fd)  # sous Windows, un descripteur resté ouvert empêche la suppression
+        f = Path(nom)
         with open(f, "w", encoding="utf-8") as sortie:
             for l in lignes:
                 sortie.write(json.dumps(l, ensure_ascii=False) + "\n")

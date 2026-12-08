@@ -27,10 +27,22 @@ class Config:
     version_modele: str = "nlp-v1"  # doit correspondre à la version du paquet
     relais_gemini: bool = False  # True : avis incertain (confiance < seuil) → Gemini
     secret_gemini: str = ""  # clé API Gemini (sans Vertex) ; vide = Vertex AI par IAM
+    bucket_modeles: str = ""
+    boucle_seuil: int = 1
 
     def version_active(self) -> str:
-        """Version des analyses lues par le rapport et écrites par l'analyse."""
+        """Version des analyses lues par le rapport et écrites par l'analyse.
+
+        Si la boucle de rétroaction a publié une version plus récente, on la préfère.
+        """
         if self.moteur_analyse == "maison":
+            try:
+                from . import boucle_cloud
+                etat = boucle_cloud.lire_etat(self)
+                if etat and etat.get("version"):
+                    return etat["version"]
+            except Exception:  # table absente au premier déploiement, etc.
+                pass
             return self.version_modele
         from .gemini import VERSION_PROMPT
 
@@ -66,4 +78,6 @@ def charger() -> Config:
         version_modele=os.environ.get("VERSION_MODELE", "nlp-v1"),
         relais_gemini=os.environ.get("RELAIS_GEMINI", "0") in ("1", "true", "oui"),
         secret_gemini=os.environ.get("SECRET_GEMINI", ""),
+        bucket_modeles=os.environ.get("BUCKET_MODELES", ""),
+        boucle_seuil=int(os.environ.get("BOUCLE_SEUIL", "1")),
     )

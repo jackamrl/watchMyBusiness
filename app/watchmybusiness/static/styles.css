@@ -19,33 +19,10 @@
   --verifier-fond: #f5f3ff;
   --rayon: 14px;
   --ombre: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 20px rgba(16, 24, 40, .05);
-  color-scheme: light;
+  color-scheme: light only;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fond: #0b0f14;
-    --surface: #131922;
-    --surface-2: #19212c;
-    --bordure: #252f3c;
-    --texte: #e8edf3;
-    --texte-doux: #93a0b1;
-    --positif: #34d399;
-    --positif-fond: rgba(52, 211, 153, .12);
-    --negatif: #f87171;
-    --negatif-fond: rgba(248, 113, 113, .12);
-    --mitige: #fbbf24;
-    --mitige-fond: rgba(251, 191, 36, .12);
-    --neutre: #94a3b8;
-    --neutre-fond: rgba(148, 163, 184, .12);
-    --accent: #2dd4bf;
-    --accent-fond: rgba(45, 212, 191, .1);
-    --verifier: #a78bfa;
-    --verifier-fond: rgba(167, 139, 250, .12);
-    --ombre: 0 1px 2px rgba(0, 0, 0, .3);
-    color-scheme: dark;
-  }
-}
+/* Mode clair forcé : on n'adapte plus le thème au système. */
 
 * { box-sizing: border-box; }
 
@@ -270,6 +247,39 @@ select:focus-visible, input:focus-visible, button:focus-visible {
 }
 
 .pied { text-align: center; color: var(--texte-doux); font-size: 12px; padding: 12px 0 24px; line-height: 1.6; }
+
+.bouton-secondaire, .bouton-principal {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 9px;
+  min-height: 36px; padding: 8px 12px; border: 1px solid var(--bordure);
+}
+.bouton-secondaire { color: var(--accent); background: var(--accent-fond); border-color: transparent; }
+.bouton-secondaire:hover { filter: brightness(0.97); }
+.bouton-principal {
+  width: 100%; color: #fff; background: var(--accent); border-color: transparent; margin-top: 8px;
+}
+.bouton-principal:disabled { opacity: .6; cursor: wait; }
+
+.modal {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+  background: rgba(15, 23, 42, .45); padding: 16px;
+}
+.modal-carte {
+  width: min(440px, 100%); background: var(--surface); border: 1px solid var(--bordure);
+  border-radius: 16px; padding: 20px; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.18);
+}
+.modal-entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-entete h2 { margin: 0; font-size: 16px; }
+.modal-fermer {
+  font: inherit; font-size: 22px; line-height: 1; cursor: pointer; border: 0; background: transparent;
+  color: var(--texte-doux); padding: 0 4px;
+}
+.champ { display: grid; gap: 6px; font-size: 12px; font-weight: 600; color: var(--texte); }
+.champ input {
+  font: inherit; font-size: 13px; font-weight: 400; color: var(--texte);
+  background: var(--surface); border: 1px solid var(--bordure); border-radius: 9px; padding: 8px 10px;
+}
+.erreur { margin: 0; color: #b91c1c; font-size: 12px; }
+.ok { margin: 0; color: var(--accent); font-size: 12px; }
 
 /* --- Responsive ------------------------------------------------------- */
 @media (max-width: 1050px) {

@@ -17,11 +17,13 @@ resource "google_artifact_registry_repository" "depot" {
 locals {
   image = "${var.region}-docker.pkg.dev/${var.projet}/${google_artifact_registry_repository.depot.repository_id}/pipeline:${var.image_tag}"
 
-  # Un seul conteneur, trois jobs : seule la commande change.
+  # Un seul conteneur, plusieurs jobs : seule la commande change.
   jobs = {
     collecte = { args = ["collecte"], timeout = "1800s", memoire = "512Mi" }
     analyse  = { args = ["analyse"], timeout = "1800s", memoire = "2Gi" }
     rapport  = { args = ["rapport"], timeout = "900s", memoire = "512Mi" }
+    # Réentraînement léger CPU + reclassement des avis (boucle de feedback).
+    boucle   = { args = ["boucle"], timeout = "3600s", memoire = "4Gi" }
   }
 
   environnement = {
@@ -29,6 +31,7 @@ locals {
     REGION               = var.region
     DATASET              = google_bigquery_dataset.wmb.dataset_id
     BUCKET_BRUT          = google_storage_bucket.brut.name
+    BUCKET_MODELES       = google_storage_bucket.modeles.name
     MODELE_GEMINI        = var.modele_gemini
     REGION_GEMINI        = var.region_gemini
     FUSEAU               = var.fuseau
@@ -40,6 +43,8 @@ locals {
     MODELE_MAISON        = "gs://${google_storage_bucket.modeles.name}/${var.version_modele}/"
     VERSION_MODELE       = var.version_modele
     SECRET_GEMINI        = var.gemini_par_cle ? "gemini-api-key" : ""
+    BOUCLE_SEUIL         = tostring(var.boucle_seuil)
+    JOB_BOUCLE           = "wmb-boucle"
   }
 }
 

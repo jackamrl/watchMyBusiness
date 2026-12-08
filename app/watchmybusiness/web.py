@@ -1,16 +1,18 @@
-"""Service « web » : tableau de bord statique + API en lecture seule sur BigQuery.
+"""Service « web » : tableau de bord + API BigQuery (lecture + corrections).
 
 Une seule application Cloud Run sert la page (même origine, donc pas de CORS)
-et les routes /api/*. Le compte de service n'a que des droits de lecture.
+et les routes /api/*.
 
-    GET /api/etablissements
-    GET /api/rapports?etablissement=&limite=        liste légère, plus récent d'abord
-    GET /api/rapports/{semaine_id}?etablissement=   détail enrichi d'une semaine
-    GET /api/avis?etablissement=&debut=&fin=&sentiment=&a_verifier=
+    GET  /api/etablissements
+    GET  /api/rapports?etablissement=&limite=
+    GET  /api/rapports/{semaine_id}?etablissement=
+    GET  /api/avis?etablissement=&debut=&fin=&sentiment=&a_verifier=
+    POST /api/corrections          correction gérant (affichage immédiat + déclenche boucle)
+    GET  /api/boucle               état de la boucle d'apprentissage
+    POST /api/boucle/reentrainer   forcer le job de réentraînement
 
 SOURCE_DONNEES=local : les mêmes routes lisent un fichier JSON produit par
 `python -m nlp tableau-demo` (avis classés par le modèle maison), sans BigQuery.
-Utile pour une démonstration hors ligne et sans aucun coût.
 """
 
 from __future__ import annotations
@@ -33,6 +35,31 @@ STATIQUE = Path(__file__).parent / "static"
 DUREE_CACHE_S = 300
 SENTIMENTS = {"POSITIF", "NEGATIF", "NEUTRE", "MIXTE"}
 SEUIL = float(os.environ.get("SEUIL_CONFIANCE", "0.92"))  # sous ce seuil : « à vérifier »
+
+
+try:
+    from pydantic import BaseModel as _BaseModel
+except ImportError:  # tests sans FastAPI
+    _BaseModel = object  # type: ignore[misc, assignment]
+
+
+class CorrectionIn(_BaseModel):
+    review_id: str
+    etablissement_id: str
+    texte: str | None = None
+    sentiment: str | None = None
+    humeur: str | None = None
+    prediction: dict | None = None
+
+
+class EtablissementIn(_BaseModel):
+    nom: str
+    url_maps: str
+    metier: str = "restaurant"
+    email_manager: str | None = None
+    max_avis: int = 100
+    langue: str = "fr"
+    collecter: bool = True
 
 _cache: dict[str, tuple[float, Any]] = {}
 _verrou = threading.Lock()
@@ -168,33 +195,54 @@ def detail_rapport(cfg, etab: str, semaine_id: str) -> dict | None:
 
 
 def liste_avis(cfg, etab: str, debut: date, fin: date, sentiment: str | None) -> list[dict]:
-    filtre = "AND a.sentiment = @sentiment" if sentiment else ""
     parametres: dict[str, Any] = {"etab": etab, "debut": debut, "fin": fin}
-    if sentiment:
-        parametres["sentiment"] = sentiment
+    # La dernière correction du gérant écrase le label du modèle (affichage immédiat).
     lignes = entrepot.requete(
         cfg,
         f"""
         SELECT b.review_id, b.date_avis, b.note, b.texte, b.url_avis,
-               a.sentiment, a.score, a.resume, a.humeur, a.confiance,
+               COALESCE(c.sentiment, a.sentiment) AS sentiment,
+               a.score, a.resume,
+               COALESCE(c.humeur, a.humeur) AS humeur,
+               IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
+               a.sentiment AS prediction_sentiment,
+               a.humeur AS prediction_humeur,
+               c.review_id IS NOT NULL AS corrige,
                ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
         FROM {cfg.table('avis_bruts')} b
         LEFT JOIN (
           SELECT * FROM {cfg.table('avis_analyses')}
           QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY analyse_le DESC) = 1
         ) a USING (review_id)
+        LEFT JOIN (
+          SELECT * FROM {cfg.table('corrections')}
+          QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY corrige_le DESC) = 1
+        ) c USING (review_id)
         WHERE b.etablissement_id = @etab AND b.date_avis BETWEEN @debut AND @fin
-          AND b.texte IS NOT NULL {filtre}
+          AND b.texte IS NOT NULL
         ORDER BY b.date_avis DESC, b.publie_le DESC
         LIMIT 200
         """,
         parametres,
     )
+    out = []
     for ligne in lignes:
+        if sentiment and ligne.get("sentiment") != sentiment:
+            continue
         ligne["themes"] = [{"theme": t["theme"], "libelle": taxonomie.libelle(t["theme"]),
                             "polarite": t["polarite"]} for t in ligne["themes"] or []]
-        ligne["a_verifier"] = ligne.get("confiance") is not None and ligne["confiance"] < SEUIL
-    return [serialisable(l) for l in lignes]
+        ligne["a_verifier"] = (not ligne.get("corrige")) and ligne.get("confiance") is not None \
+            and ligne["confiance"] < SEUIL
+        if ligne.get("corrige"):
+            ligne["prediction_modele"] = {
+                "sentiment": ligne.pop("prediction_sentiment", None),
+                "humeur": ligne.pop("prediction_humeur", None),
+            }
+        else:
+            ligne.pop("prediction_sentiment", None)
+            ligne.pop("prediction_humeur", None)
+        out.append(serialisable(ligne))
+    return out
 
 
 class SourceLocale:
@@ -249,11 +297,18 @@ class SourceLocale:
 # --------------------------------------------------------------------------- #
 
 
+def _invalider_cache_avis() -> None:
+    with _verrou:
+        for cle in [k for k in _cache if k.startswith("avis:")]:
+            _cache.pop(cle, None)
+
+
 def creer_application():
-    from fastapi import FastAPI, HTTPException, Query
+    from fastapi import Body, FastAPI, HTTPException, Query
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
+    cfg = None
     if os.environ.get("SOURCE_DONNEES") == "local":
         locale = SourceLocale(os.environ.get("DONNEES_LOCALES", "data/demo/tableau.json"))
         source = SimpleNamespace(
@@ -303,6 +358,65 @@ def creer_application():
             lambda: source.liste_avis(etablissement, debut, fin, sentiment, a_verifier),
         )
         return {"nb": len(avis), "avis": avis}
+
+    @app.post("/api/corrections")
+    def route_correction(corps: CorrectionIn = Body(...)):
+        if cfg is None:
+            raise HTTPException(501, "corrections indisponibles en mode local fichier")
+        from . import boucle_cloud
+
+        try:
+            boucle_cloud.enregistrer_correction(
+                cfg, corps.review_id, corps.etablissement_id, corps.texte,
+                corps.sentiment, corps.humeur, corps.prediction)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        _invalider_cache_avis()
+        etat = boucle_cloud.etat_api(cfg)
+        if etat["nb_en_attente"] >= cfg.boucle_seuil and not etat["en_cours"]:
+            try:
+                boucle_cloud.declencher_job(cfg)
+                etat = boucle_cloud.etat_api(cfg)
+            except Exception as err:  # le label corrigé est déjà enregistré
+                etat["erreur"] = f"déclenchement job : {err}"
+        return etat
+
+    @app.get("/api/boucle")
+    def route_boucle():
+        if cfg is None:
+            raise HTTPException(501, "boucle indisponible en mode local fichier")
+        from . import boucle_cloud
+        return boucle_cloud.etat_api(cfg)
+
+    @app.post("/api/boucle/reentrainer")
+    def route_reentrainer():
+        if cfg is None:
+            raise HTTPException(501, "boucle indisponible en mode local fichier")
+        from . import boucle_cloud
+        if not boucle_cloud.corrections_dernieres(cfg):
+            raise HTTPException(400, "aucune correction à apprendre")
+        lance = boucle_cloud.declencher_job(cfg)
+        return {"lance": lance, **boucle_cloud.etat_api(cfg)}
+
+    @app.post("/api/etablissements")
+    def route_creer_etablissement(corps: EtablissementIn = Body(...)):
+        """Onboarding cloud : fiche BigQuery + lancement immédiat d'Apify."""
+        if cfg is None:
+            raise HTTPException(501, "onboarding indisponible en mode local fichier")
+        from . import onboarding
+
+        try:
+            resultat = onboarding.creer(
+                cfg, corps.nom, corps.url_maps, corps.metier,
+                corps.email_manager or "", corps.max_avis, corps.langue, corps.collecter)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        except RuntimeError as err:
+            raise HTTPException(502, str(err)) from err
+        _invalider_cache_avis()
+        with _verrou:
+            _cache.pop("etab", None)
+        return resultat
 
     @app.get("/api/sante")
     def route_sante():

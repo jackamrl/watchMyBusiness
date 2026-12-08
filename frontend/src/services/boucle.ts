@@ -1,7 +1,12 @@
-/* Appels à l'API locale (python -m nlp serveur-demo) : restaurants, avis en direct et
- * boucle de rétroaction sur notre modèle. */
+/* Boucle de rétroaction.
+ * - Démo locale : python -m nlp serveur-demo → /api/demo/*
+ * - Cloud (même origine ou VITE_API_MODE=cloud) → /api/corrections et /api/boucle
+ */
 import { API, SentimentBrut } from '../data/donnees';
 import { Humeur } from '../types';
+
+const CLOUD = (import.meta as { env?: Record<string, string> }).env?.VITE_API_MODE === 'cloud'
+  || (!API && typeof window !== 'undefined' && !window.location.port);
 
 export interface Validation {
   f1_sentiment?: number;
@@ -43,8 +48,8 @@ export interface TypeRestaurant {
   nom: string;
 }
 
-async function appel<T>(chemin: string, corps?: unknown): Promise<T> {
-  const r = await fetch(`${API}/api/demo${chemin}`, corps === undefined ? undefined : {
+async function appel<T>(url: string, corps?: unknown): Promise<T> {
+  const r = await fetch(url, corps === undefined ? undefined : {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(corps),
@@ -56,23 +61,61 @@ async function appel<T>(chemin: string, corps?: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+const base = () => (CLOUD ? '' : `${API}/api/demo`);
+
 export const boucle = {
-  etat: () => appel<EtatBoucle>('/etat'),
-  types: () => appel<TypeRestaurant[]>('/types'),
+  etat: () => appel<EtatBoucle>(CLOUD ? '/api/boucle' : `${base()}/etat`),
+  types: () => appel<TypeRestaurant[]>(`${base()}/types`),
   detecterType: (nom: string) =>
-    appel<{ type: string; libelle: string }>(`/detecter-type?nom=${encodeURIComponent(nom)}`),
-  corriger: (review_id: string, sentiment: SentimentBrut, humeur: Humeur) =>
-    appel<EtatBoucle>('/corrections', { review_id, sentiment, humeur }),
+    appel<{ type: string; libelle: string }>(`${base()}/detecter-type?nom=${encodeURIComponent(nom)}`),
+  corriger: (review_id: string, sentiment: SentimentBrut, humeur: Humeur, extra?: {
+    etablissement_id?: string; texte?: string; prediction?: { sentiment?: string; humeur?: string | null };
+  }) =>
+    CLOUD
+      ? appel<EtatBoucle>('/api/corrections', {
+          review_id,
+          etablissement_id: extra?.etablissement_id ?? 'as-du-fallafel',
+          texte: extra?.texte,
+          sentiment,
+          humeur,
+          prediction: extra?.prediction,
+        })
+      : appel<EtatBoucle>(`${base()}/corrections`, { review_id, sentiment, humeur }),
   simuler: (etablissement_id: string, nb = 10) =>
-    appel<EtatBoucle & { corriges: number }>('/simuler-corrections', { etablissement_id, nb }),
-  reentrainer: () => appel<EtatBoucle & { lance: boolean }>('/reentrainer', {}),
-  reinitialiser: () => appel<EtatBoucle>('/reinitialiser', {}),
+    appel<EtatBoucle & { corriges: number }>(`${base()}/simuler-corrections`, { etablissement_id, nb }),
+  reentrainer: () =>
+    CLOUD
+      ? appel<EtatBoucle & { lance: boolean }>('/api/boucle/reentrainer', {})
+      : appel<EtatBoucle & { lance: boolean }>(`${base()}/reentrainer`, {}),
+  reinitialiser: () => appel<EtatBoucle>(`${base()}/reinitialiser`, {}),
   ajouterEtablissement: (nom: string, type: string, ville: string) =>
-    appel<{ etablissement_id: string; nb_avis: number; type_libelle: string }>('/etablissements', {
+    appel<{ etablissement_id: string; nb_avis: number; type_libelle: string }>(`${base()}/etablissements`, {
       nom, type, ville,
     }),
+  /** Cloud : vrai établissement → BigQuery + collecte Apify immédiate. */
+  ajouterEtablissementCloud: (donnees: {
+    nom: string;
+    url_maps: string;
+    metier?: string;
+    email_manager?: string;
+    max_avis?: number;
+  }) =>
+    appel<{
+      etablissement_id: string;
+      nom: string;
+      message: string;
+      collecte_lancee: boolean;
+      jobs: string[];
+    }>('/api/etablissements', {
+      nom: donnees.nom,
+      url_maps: donnees.url_maps,
+      metier: donnees.metier ?? 'restaurant',
+      email_manager: donnees.email_manager ?? '',
+      max_avis: donnees.max_avis ?? 100,
+      collecter: true,
+    }),
   ajouterAvis: (etablissement_id: string, texte: string, note: number | null) =>
-    appel<{ sentiment: SentimentBrut; humeur: Humeur; confiance: number }>('/avis', {
+    appel<{ sentiment: SentimentBrut; humeur: Humeur; confiance: number }>(`${base()}/avis`, {
       etablissement_id, texte, note,
     }),
 };
