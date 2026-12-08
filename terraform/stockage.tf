@@ -63,9 +63,11 @@ resource "google_storage_bucket" "modeles" {
   depends_on = [google_project_service.apis]
 }
 
-# Le pipeline lit les modèles ; il ne peut ni les modifier ni les supprimer.
+# Le pipeline lit les modèles ; objectCreator permet d'écrire une nouvelle version
+# (fb-NNN/) sans écraser l'ancienne (pas d'objectAdmin).
 resource "google_storage_bucket_iam_member" "pipeline_modeles" {
-  bucket = google_storage_bucket.modeles.name
-  role   = "roles/storage.objectViewer"
-  member = google_service_account.pipeline.member
+  for_each = toset(["roles/storage.objectViewer", "roles/storage.objectCreator"])
+  bucket   = google_storage_bucket.modeles.name
+  role     = each.value
+  member   = google_service_account.pipeline.member
 }

@@ -118,6 +118,12 @@ variable "version_modele" {
   description = "Version du NLP maison (rapports / analyses en BigQuery, dossier gs://<projet>-modeles/<version>/)."
 }
 
+variable "boucle_seuil" {
+  type        = number
+  default     = 1
+  description = "Nombre de nouvelles corrections avant de déclencher le job wmb-boucle."
+}
+
 variable "gemini_par_cle" {
   type        = bool
   default     = false

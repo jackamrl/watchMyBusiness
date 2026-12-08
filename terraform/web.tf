@@ -1,10 +1,10 @@
 # Tableau de bord public : même image que les jobs, commande « web ».
-# Le compte de service ne peut que lire le dataset : une faille dans l'API ne
-# permettrait ni d'écrire dans BigQuery, ni d'appeler Gemini, ni de lire les secrets.
+# Lecture du dataset + écriture limitée à la table `corrections`, et droit
+# de lancer le job de réentraînement (pas Gemini, pas les secrets).
 
 resource "google_service_account" "web" {
   account_id   = "wmb-web"
-  display_name = "WatchMyBusiness — tableau de bord (lecture seule)"
+  display_name = "WatchMyBusiness — tableau de bord"
   depends_on   = [google_project_service.apis]
 }
 
@@ -18,10 +18,20 @@ resource "google_project_iam_member" "web" {
   member  = google_service_account.web.member
 }
 
+# dataEditor : corrections + tables de transit du MERGE (fusionner). Pas d'accès
+# aux secrets ni à Gemini ; le compte ne lance que le job wmb-boucle.
 resource "google_bigquery_dataset_iam_member" "web" {
   dataset_id = google_bigquery_dataset.wmb.dataset_id
-  role       = "roles/bigquery.dataViewer"
+  role       = "roles/bigquery.dataEditor"
   member     = google_service_account.web.member
+}
+
+resource "google_cloud_run_v2_job_iam_member" "web_jobs" {
+  for_each = toset(["boucle", "collecte", "analyse"])
+  name     = google_cloud_run_v2_job.jobs[each.key].name
+  location = var.region
+  role     = "roles/run.invoker"
+  member   = google_service_account.web.member
 }
 
 resource "google_cloud_run_v2_service" "web" {
@@ -68,6 +78,10 @@ resource "google_cloud_run_v2_service" "web" {
         value = google_bigquery_dataset.wmb.dataset_id
       }
       env {
+        name  = "BUCKET_MODELES"
+        value = google_storage_bucket.modeles.name
+      }
+      env {
         name  = "VERSION_MODELE"
         value = var.version_modele
       }
@@ -78,6 +92,26 @@ resource "google_cloud_run_v2_service" "web" {
       env {
         name  = "SEUIL_CONFIANCE"
         value = "0.92"
+      }
+      env {
+        name  = "MODELE_MAISON"
+        value = "gs://${google_storage_bucket.modeles.name}/${var.version_modele}/"
+      }
+      env {
+        name  = "BOUCLE_SEUIL"
+        value = tostring(var.boucle_seuil)
+      }
+      env {
+        name  = "JOB_BOUCLE"
+        value = "wmb-boucle"
+      }
+      env {
+        name  = "JOB_COLLECTE"
+        value = "wmb-collecte"
+      }
+      env {
+        name  = "JOB_ANALYSE"
+        value = "wmb-analyse"
       }
 
       startup_probe {
@@ -91,6 +125,7 @@ resource "google_cloud_run_v2_service" "web" {
   depends_on = [
     google_project_iam_member.web,
     google_bigquery_dataset_iam_member.web,
+    google_cloud_run_v2_job_iam_member.web_jobs,
   ]
 }
 

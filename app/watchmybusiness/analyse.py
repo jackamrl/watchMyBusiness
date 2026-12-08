@@ -9,6 +9,7 @@ Deux moteurs, choisis par MOTEUR_ANALYSE :
 from __future__ import annotations
 
 import logging
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -24,6 +25,11 @@ ESSAIS = 4
 
 
 def a_analyser(config: Config, limite: int = TAILLE_LOT, version: str | None = None) -> list[dict]:
+    cible = (os.environ.get("ETABLISSEMENT_ID") or "").strip()
+    filtre = " AND b.etablissement_id = @etab" if cible else ""
+    params: dict = {"version": version or gemini.VERSION_PROMPT, "limite": limite}
+    if cible:
+        params["etab"] = cible
     return entrepot.requete(
         config,
         f"""
@@ -33,11 +39,11 @@ def a_analyser(config: Config, limite: int = TAILLE_LOT, version: str | None = N
         JOIN {config.table('etablissements')} e USING (etablissement_id)
         LEFT JOIN {config.table('avis_analyses')} a
           ON a.review_id = b.review_id AND a.version_prompt = @version
-        WHERE a.review_id IS NULL AND b.texte IS NOT NULL
+        WHERE a.review_id IS NULL AND b.texte IS NOT NULL{filtre}
         ORDER BY b.date_avis DESC
         LIMIT @limite
         """,
-        {"version": version or gemini.VERSION_PROMPT, "limite": limite},
+        params,
     )
 
 

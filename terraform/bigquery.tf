@@ -89,6 +89,76 @@ resource "google_bigquery_table" "avis_analyses" {
   ])
 }
 
+# Corrections du gérant (boucle de rétroaction). Append-only : la plus récente
+# par review_id fait foi à l'affichage ; le job de réentraînement les lit toutes.
+resource "google_bigquery_table" "corrections" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "corrections"
+  deletion_protection = false
+  description         = "Corrections humaines sentiment/humeur. Clé logique : dernière ligne par review_id."
+
+  time_partitioning {
+    type  = "DAY"
+    field = "corrige_le"
+  }
+  clustering = ["etablissement_id", "review_id"]
+
+  schema = jsonencode([
+    { name = "correction_id", type = "STRING", mode = "REQUIRED" },
+    { name = "review_id", type = "STRING", mode = "REQUIRED" },
+    { name = "etablissement_id", type = "STRING", mode = "REQUIRED" },
+    { name = "texte", type = "STRING" },
+    { name = "sentiment", type = "STRING" },
+    { name = "humeur", type = "STRING" },
+    { name = "prediction_sentiment", type = "STRING" },
+    { name = "prediction_humeur", type = "STRING" },
+    { name = "auteur", type = "STRING" },
+    { name = "corrige_le", type = "TIMESTAMP", mode = "REQUIRED" },
+    { name = "apprise", type = "BOOL", description = "true si déjà utilisée dans un réentraînement accepté" },
+  ])
+}
+
+# Pointeur vers le paquet modèle en service pour la boucle (une seule ligne id=actuel).
+resource "google_bigquery_table" "boucle_etat" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "boucle_etat"
+  deletion_protection = false
+  description         = "Version du modèle maison en service après la boucle de rétroaction."
+
+  schema = jsonencode([
+    { name = "id", type = "STRING", mode = "REQUIRED" },
+    { name = "version", type = "STRING", mode = "REQUIRED" },
+    { name = "paquet", type = "STRING", mode = "REQUIRED", description = "gs://bucket/version/" },
+    { name = "nb_corrections", type = "INT64" },
+    { name = "mis_a_jour", type = "TIMESTAMP", mode = "REQUIRED" },
+    { name = "en_cours", type = "BOOL" },
+    { name = "erreur", type = "STRING" },
+  ])
+}
+
+resource "google_bigquery_table" "boucle_historique" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "boucle_historique"
+  deletion_protection = false
+  description         = "Historique des réentraînements de la boucle (acceptés ou refusés)."
+
+  schema = jsonencode([
+    { name = "numero", type = "INT64", mode = "REQUIRED" },
+    { name = "date", type = "TIMESTAMP", mode = "REQUIRED" },
+    { name = "version", type = "STRING", mode = "REQUIRED" },
+    { name = "paquet", type = "STRING" },
+    { name = "base", type = "STRING" },
+    { name = "nb_corrections", type = "INT64" },
+    { name = "moyenne_avant", type = "FLOAT64" },
+    { name = "moyenne_apres", type = "FLOAT64" },
+    { name = "accepte", type = "BOOL" },
+    { name = "duree_s", type = "FLOAT64" },
+    { name = "raison", type = "STRING" },
+    { name = "validation_avant", type = "STRING", description = "JSON" },
+    { name = "validation_apres", type = "STRING", description = "JSON" },
+  ])
+}
+
 resource "google_bigquery_table" "rapports_hebdo" {
   dataset_id          = google_bigquery_dataset.wmb.dataset_id
   table_id            = "rapports_hebdo"

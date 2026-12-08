@@ -64,9 +64,11 @@ try {
 }
 finally { Pop-Location }
 
-Etape "Construction de l'image ($Tag) par Cloud Build"
+Etape "Construction de l'image ($Tag) par Cloud Build (contexte = racine du dépôt)"
 $image = "$Region-docker.pkg.dev/$Projet/watchmybusiness/pipeline:$Tag"
-gcloud builds submit (Join-Path $racine "app") --tag $image --region $Region --project $Projet --quiet
+# cloudbuild.yaml : Dockerfile app/ + copie de nlp/ pour le job boucle.
+gcloud builds submit $racine --config (Join-Path $racine "cloudbuild.yaml") `
+    --substitutions "_IMAGE=$image" --region $Region --project $Projet --quiet
 Verifier "Cloud Build"
 
 Push-Location $dossierTf

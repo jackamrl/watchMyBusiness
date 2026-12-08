@@ -7,6 +7,7 @@ après le dépôt se répare avec `rejouer`, sans nouvelle collecte.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import UTC, datetime
 
 from . import apify, depot_brut, entrepot, secrets
@@ -24,13 +25,22 @@ def charger(
 
 
 def executer(config: Config) -> int:
-    etablissements = entrepot.requete(
-        config,
+    # ETABLISSEMENT_ID : onboarding depuis le tableau de bord (un seul resto).
+    cible = (os.environ.get("ETABLISSEMENT_ID") or "").strip()
+    sql = (
         f"SELECT etablissement_id, nom, url_maps, max_avis, langue "
-        f"FROM {config.table('etablissements')} WHERE actif",
+        f"FROM {config.table('etablissements')} WHERE actif"
     )
+    params = {}
+    if cible:
+        sql += " AND etablissement_id = @id"
+        params["id"] = cible
+    etablissements = entrepot.requete(config, sql, params or None)
     if not etablissements:
-        journal.warning("Aucun établissement actif.")
+        journal.warning(
+            "Aucun établissement actif%s.",
+            f" (filtre {cible})" if cible else "",
+        )
         return 0
 
     jeton = secrets.lire(config, config.secret_apify)

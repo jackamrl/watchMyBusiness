@@ -388,7 +388,11 @@ def finetune(train: str | Path | list, val: str | Path | list, tokenizer: str | 
              etape: str = "etiquettes", epoques: int = 5, lot: int = 32,
              lr: float | None = None, version: str = "nlp-v1", metier: str = "restaurant",
              precision_cible: float = 0.9, graine: int = 0,
-             max_exemples: int | None = None, facteur_themes: float = 1.0) -> dict:
+             max_exemples: int | None = None, facteur_themes: float = 1.0,
+             blocs_entraines: int | None = None) -> dict:
+    """`blocs_entraines` : si renseigné, seuls les N derniers blocs Transformer, la
+    normalisation finale et les têtes apprennent ; embeddings et premiers blocs sont
+    figés (réentraînement léger de la boucle de rétroaction, sans oubli)."""
     torch.manual_seed(graine)
     rng = np.random.default_rng(graine)
     dev = appareil()
@@ -401,6 +405,12 @@ def finetune(train: str | Path | list, val: str | Path | list, tokenizer: str | 
         modele = ModeleAvis(ConfigModele.depuis_taille(
             taille, len(tok), contexte=contexte, nb_themes=len(etiquettes.themes(metier)))).to(dev)
     lr = lr or (1e-4 if init else 3e-4)
+    if blocs_entraines is not None:
+        nb_figes = len(modele.blocs) - blocs_entraines
+        figes = [modele.jetons, modele.positions, *modele.blocs[:nb_figes]]
+        for module in figes:
+            for p in module.parameters():
+                p.requires_grad_(False)
 
     lignes_train = _lire(train)
     if max_exemples and len(lignes_train) > max_exemples:  # échantillon mélangé, toutes sources
