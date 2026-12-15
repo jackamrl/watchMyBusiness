@@ -154,7 +154,8 @@ def detail_rapport(cfg, etab: str, semaine_id: str, moteur: str | None = None) -
     est_maison = version != VERSION_GEMINI
     table_volume = cfg.table("avis_historique") if est_maison else cfg.table("avis_bruts")
     par_jour = {
-        (l["date_avis"].isoformat() if hasattr(l["date_avis"], "isoformat") else str(l["date_avis"])): l["nb"]
+        (l["date_avis"].isoformat() if hasattr(l["date_avis"], "isoformat")
+         else str(l["date_avis"])): l["nb"]
         for l in entrepot.requete(
             cfg,
             f"SELECT date_avis, COUNT(*) AS nb FROM {table_volume} "
@@ -366,7 +367,7 @@ def _invalider_cache_avis() -> None:
 
 
 def creer_application():
-    from fastapi import Body, FastAPI, HTTPException, Query
+    from fastapi import FastAPI, HTTPException, Query
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
@@ -423,7 +424,7 @@ def creer_application():
         return {"nb": len(avis), "avis": avis}
 
     @app.post("/api/corrections")
-    def route_correction(corps: CorrectionIn = Body(...)):
+    def route_correction(corps: CorrectionIn):
         if cfg is None:
             raise HTTPException(501, "corrections indisponibles en mode local fichier")
         from . import boucle_cloud
@@ -462,7 +463,7 @@ def creer_application():
         return {"lance": lance, **boucle_cloud.etat_api(cfg)}
 
     @app.post("/api/etablissements")
-    def route_creer_etablissement(corps: EtablissementIn = Body(...)):
+    def route_creer_etablissement(corps: EtablissementIn):
         """Onboarding cloud : fiche BigQuery + lancement immédiat d'Apify."""
         if cfg is None:
             raise HTTPException(501, "onboarding indisponible en mode local fichier")

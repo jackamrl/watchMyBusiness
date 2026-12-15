@@ -1,12 +1,9 @@
 /* Boucle de rétroaction.
  * - Démo locale : python -m nlp serveur-demo → /api/demo/*
- * - Cloud (même origine ou VITE_API_MODE=cloud) → /api/corrections et /api/boucle
+ * - Cloud (VITE_API_MODE=cloud) → /api/corrections et /api/boucle
  */
-import { API, SentimentBrut } from '../data/donnees';
+import { API, CLOUD, SentimentBrut } from '../data/donnees';
 import { Humeur } from '../types';
-
-const CLOUD = (import.meta as { env?: Record<string, string> }).env?.VITE_API_MODE === 'cloud'
-  || (!API && typeof window !== 'undefined' && !window.location.port);
 
 export interface Validation {
   f1_sentiment?: number;
@@ -19,8 +16,8 @@ export interface Entrainement {
   date: string;
   version: string;
   nb_corrections: number;
-  apprises_avant: number;
-  apprises_apres: number;
+  apprises_avant?: number; // non mesuré par le job cloud
+  apprises_apres?: number;
   validation_avant: Validation | null;
   validation_apres: Validation | null;
   moyenne_avant: number | null;
@@ -36,10 +33,26 @@ export interface EtatBoucle {
   nb_en_attente: number;
   seuil_auto: number;
   auto: boolean;
-  en_cours: { debut: string; nb_corrections: number } | null;
+  en_cours: { debut: string; nb_corrections?: number } | null;
   erreur: string | null;
   dernier: Entrainement | null;
   historique: Entrainement[];
+}
+
+export interface ReponseWatchy {
+  texte: string;
+  citations: string[];
+  actions: string[];
+  moteur: 'maison' | 'gemini' | 'repli';
+  comprehension: { intention: string; theme?: string; confiance: number; sur: boolean };
+  duree_ms: number;
+}
+
+export interface EtatWatchy {
+  modele: string | null;
+  seuil: number | null;
+  gemini: boolean;
+  modele_gemini: string;
 }
 
 export interface TypeRestaurant {
@@ -61,10 +74,24 @@ async function appel<T>(url: string, corps?: unknown): Promise<T> {
   return r.json() as Promise<T>;
 }
 
+/** BigQuery renvoie les scores de validation en texte JSON : on les relit. */
+const validation = (v: Validation | string | null | undefined): Validation | null =>
+  typeof v === 'string' ? (JSON.parse(v) as Validation) : v ?? null;
+const normaliserEntrainement = (e: Entrainement): Entrainement => ({
+  ...e,
+  validation_avant: validation(e.validation_avant),
+  validation_apres: validation(e.validation_apres),
+});
+const normaliser = <T extends EtatBoucle>(e: T): T => ({
+  ...e,
+  dernier: e.dernier && normaliserEntrainement(e.dernier),
+  historique: e.historique.map(normaliserEntrainement),
+});
+
 const base = () => (CLOUD ? '' : `${API}/api/demo`);
 
 export const boucle = {
-  etat: () => appel<EtatBoucle>(CLOUD ? '/api/boucle' : `${base()}/etat`),
+  etat: () => appel<EtatBoucle>(CLOUD ? '/api/boucle' : `${base()}/etat`).then(normaliser),
   types: () => appel<TypeRestaurant[]>(`${base()}/types`),
   detecterType: (nom: string) =>
     appel<{ type: string; libelle: string }>(`${base()}/detecter-type?nom=${encodeURIComponent(nom)}`),
@@ -79,7 +106,7 @@ export const boucle = {
           sentiment,
           humeur,
           prediction: extra?.prediction,
-        })
+        }).then(normaliser)
       : appel<EtatBoucle>(`${base()}/corrections`, { review_id, sentiment, humeur }),
   simuler: (etablissement_id: string, nb = 10) =>
     appel<EtatBoucle & { corriges: number }>(`${base()}/simuler-corrections`, { etablissement_id, nb }),
@@ -114,6 +141,9 @@ export const boucle = {
       max_avis: donnees.max_avis ?? 100,
       collecter: true,
     }),
+  watchy: (etablissement_id: string, semaine_id: string, question: string) =>
+    appel<ReponseWatchy>(`${base()}/watchy`, { etablissement_id, semaine_id, question }),
+  watchyEtat: () => appel<EtatWatchy>(`${base()}/watchy/etat`),
   ajouterAvis: (etablissement_id: string, texte: string, note: number | null) =>
     appel<{ sentiment: SentimentBrut; humeur: Humeur; confiance: number }>(`${base()}/avis`, {
       etablissement_id, texte, note,

@@ -44,17 +44,17 @@ def test_periode_trop_longue_refusee(client):
 def test_avis_mis_en_cache(client, monkeypatch):
     appels = []
 
-    def faux(cfg, etab, debut, fin, sentiment):
-        appels.append((etab, debut, fin, sentiment))
+    def faux(cfg, etab, debut, fin, sentiment, moteur):
+        appels.append((etab, debut, fin, sentiment, moteur))
         return [{"review_id": "r1"}]
 
     monkeypatch.setattr(web, "liste_avis", faux)
     params = {"etablissement": "x", "debut": "2026-10-12", "fin": "2026-10-18"}
     assert client.get("/api/avis", params=params).json() == {"nb": 1, "avis": [{"review_id": "r1"}]}
     client.get("/api/avis", params=params)
-    assert appels == [("x", date(2026, 10, 12), date(2026, 10, 18), None)]
+    assert appels == [("x", date(2026, 10, 12), date(2026, 10, 18), None, "maison")]
 
 
 def test_rapport_absent_404(client, monkeypatch):
-    monkeypatch.setattr(web, "detail_rapport", lambda cfg, etab, semaine: None)
+    monkeypatch.setattr(web, "detail_rapport", lambda cfg, etab, semaine, moteur: None)
     assert client.get("/api/rapports/2026-W01", params={"etablissement": "x"}).status_code == 404

@@ -147,6 +147,11 @@ def main() -> int:
                    help="charger dans avis_bruts / avis_analyses (sans coût Gemini)")
     c.add_argument("--appliquer", action="store_true", help="sans ce drapeau : simulation")
 
+    c = sous.add_parser("jeux-bigquery",
+                        help="jeux étiquetés et restaurants synthétiques → tables dédiées")
+    c.add_argument("--donnees", default=D)
+    c.add_argument("--appliquer", action="store_true", help="sans ce drapeau : simulation")
+
     c = sous.add_parser("publier-cloud",
                         help="rapports hebdo + sync humeur depuis analyses_maison (BigQuery)")
     c.add_argument("--semaines", type=int, default=52)
@@ -244,6 +249,20 @@ def main() -> int:
     c.add_argument("dossier")
     c.add_argument("texte")
 
+    c = sous.add_parser("watchy-entrainer", help="Watchy : compréhension des questions")
+    c.add_argument("--base", default="modeles/fallafel/nlp-S-duo")
+    c.add_argument("--sortie", default="modeles/watchy/watchy-v1")
+    c.add_argument("--epoques", type=int, default=12)
+    c.add_argument("--lr", type=float, default=3e-4)
+    c.add_argument("--blocs-entraines", type=int, default=4)
+
+    c = sous.add_parser("watchy-evaluer", help="Watchy : exactitude et aiguillage Gemini")
+    c.add_argument("paquet", nargs="?", default="modeles/watchy/watchy-v1")
+
+    c = sous.add_parser("watchy-comprendre", help="Watchy : ce que le modèle comprend")
+    c.add_argument("question")
+    c.add_argument("--paquet", default="modeles/watchy/watchy-v1")
+
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
 
@@ -299,6 +318,9 @@ def main() -> int:
         from .vers_bigquery import construire, vers_pipeline
         print(vers_pipeline(a.avis, a.paquet, a.appliquer) if a.pipeline
               else construire(a.avis, a.paquet, a.sortie))
+    elif a.commande == "jeux-bigquery":
+        from .jeux_bigquery import charger
+        print(json.dumps(charger(a.donnees, a.appliquer), ensure_ascii=False, indent=1))
     elif a.commande == "publier-cloud":
         from .publier_cloud import executer
         print(json.dumps(executer(a.semaines, a.version, a.dry_run, a.sans_sync,
@@ -356,6 +378,18 @@ def main() -> int:
     elif a.commande == "predire":
         from watchmybusiness.nlp.service import ModeleMaison
         print(json.dumps(ModeleMaison(a.dossier).predire(a.texte), ensure_ascii=False, indent=1))
+    elif a.commande == "watchy-entrainer":
+        from .watchy import entrainer
+        r = entrainer(Path(a.base), Path(a.sortie), a.epoques, a.lr, a.blocs_entraines)
+        print(json.dumps({k: r[k] for k in ("version", "duree_s", "nb_train", "nb_test")}
+                         | {"evaluation": r["evaluation"]}, ensure_ascii=False, indent=1))
+    elif a.commande == "watchy-evaluer":
+        from .watchy import evaluer
+        print(json.dumps(evaluer(Path(a.paquet)), ensure_ascii=False, indent=1))
+    elif a.commande == "watchy-comprendre":
+        from watchmybusiness.nlp.intention import Comprehension
+        print(json.dumps(Comprehension(a.paquet).comprendre(a.question), ensure_ascii=False,
+                         indent=1))
     return 0
 
 

@@ -200,6 +200,87 @@ resource "google_bigquery_table" "rapports_hebdo" {
 }
 
 # --------------------------------------------------------------------------- #
+# Jeux du NLP maison et démo (python -m nlp jeux-bigquery --appliquer)
+# Séparés du pipeline : les avis synthétiques ne doivent jamais toucher avis_bruts.
+# --------------------------------------------------------------------------- #
+
+resource "google_bigquery_table" "jeux_entrainement" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "jeux_entrainement"
+  deletion_protection = false
+  description         = "Vrais avis étiquetés et leur découpage train / val, pour réentraîner le NLP maison."
+
+  schema = jsonencode([
+    { name = "review_id", type = "STRING", mode = "REQUIRED" },
+    { name = "etablissement_id", type = "STRING", mode = "REQUIRED" },
+    { name = "date_avis", type = "DATE" },
+    { name = "note", type = "INT64" },
+    { name = "texte", type = "STRING" },
+    { name = "langue", type = "STRING" },
+    { name = "sentiment", type = "STRING", mode = "REQUIRED" },
+    { name = "humeur", type = "STRING" },
+    {
+      name = "themes", type = "RECORD", mode = "REPEATED",
+      fields = [
+        { name = "theme", type = "STRING" },
+        { name = "polarite", type = "STRING" },
+      ]
+    },
+    { name = "source_etiquette", type = "STRING", description = "gemini, humain ou generateur" },
+    { name = "jeu", type = "STRING", mode = "REQUIRED", description = "train ou val" },
+    { name = "texte_traduit", type = "STRING" },
+    { name = "etiquette_modele", type = "STRING" },
+    { name = "charge_le", type = "TIMESTAMP", mode = "REQUIRED" },
+  ])
+}
+
+resource "google_bigquery_table" "demo_etablissements" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "demo_etablissements"
+  deletion_protection = false
+  description         = "Restaurants SYNTHÉTIQUES de la démo. Aucune donnée réelle."
+
+  schema = jsonencode([
+    { name = "etablissement_id", type = "STRING", mode = "REQUIRED" },
+    { name = "nom", type = "STRING", mode = "REQUIRED" },
+    { name = "metier", type = "STRING" },
+    { name = "ville", type = "STRING" },
+    { name = "type", type = "STRING" },
+    { name = "type_libelle", type = "STRING" },
+    { name = "synthetique", type = "BOOL", mode = "REQUIRED" },
+    { name = "profil", type = "STRING", description = "JSON : points faibles et épisode simulés" },
+    { name = "charge_le", type = "TIMESTAMP", mode = "REQUIRED" },
+  ])
+}
+
+resource "google_bigquery_table" "demo_avis" {
+  dataset_id          = google_bigquery_dataset.wmb.dataset_id
+  table_id            = "demo_avis"
+  deletion_protection = false
+  description         = "Avis SYNTHÉTIQUES (générateur), avec leur étiquette exacte. Aucun vrai client."
+
+  schema = jsonencode([
+    { name = "review_id", type = "STRING", mode = "REQUIRED" },
+    { name = "etablissement_id", type = "STRING", mode = "REQUIRED" },
+    { name = "date_avis", type = "DATE" },
+    { name = "note", type = "INT64" },
+    { name = "texte", type = "STRING" },
+    { name = "langue", type = "STRING" },
+    { name = "sentiment", type = "STRING", mode = "REQUIRED" },
+    { name = "humeur", type = "STRING" },
+    {
+      name = "themes", type = "RECORD", mode = "REPEATED",
+      fields = [
+        { name = "theme", type = "STRING" },
+        { name = "polarite", type = "STRING" },
+      ]
+    },
+    { name = "source_etiquette", type = "STRING", description = "gemini, humain ou generateur" },
+    { name = "charge_le", type = "TIMESTAMP", mode = "REQUIRED" },
+  ])
+}
+
+# --------------------------------------------------------------------------- #
 # Vues pour Looker Studio (une seule analyse par avis : la plus récente)
 # --------------------------------------------------------------------------- #
 

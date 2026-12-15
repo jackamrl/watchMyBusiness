@@ -25,7 +25,7 @@ from pathlib import Path
 from . import entrepot
 from .config import Config
 from .nlp import etiquettes
-from .nlp.service import FICHIERS, FACULTATIFS, telecharger
+from .nlp.service import FACULTATIFS, FICHIERS, telecharger
 
 journal = logging.getLogger(__name__)
 
@@ -106,7 +106,8 @@ def etat_api(config: Config) -> dict:
         "nb_en_attente": nb_en_attente(config),
         "seuil_auto": seuil,
         "auto": True,
-        "en_cours": {"debut": (etat or {}).get("mis_a_jour")} if (etat or {}).get("en_cours") else None,
+        "en_cours": ({"debut": (etat or {}).get("mis_a_jour")}
+                     if (etat or {}).get("en_cours") else None),
         "erreur": (etat or {}).get("erreur"),
         "dernier": hist[0] if hist else None,
         "historique": list(reversed(hist)),
@@ -251,7 +252,8 @@ def _reclasser(config: Config, uri_paquet: str, version: str) -> int:
             if c.get("humeur"):
                 ligne["humeur"] = c["humeur"]
             ligne["confiance"] = 1.0
-        total += entrepot.fusionner(config, "avis_analyses", lignes, ("review_id", "version_prompt"))
+        total += entrepot.fusionner(
+            config, "avis_analyses", lignes, ("review_id", "version_prompt"))
     journal.info("%d avis reclassés → version %s", total, version)
     return total
 
@@ -288,6 +290,7 @@ def executer(config: Config) -> int:
 
     try:
         from nlp.entrainement import finetune
+
         from watchmybusiness.nlp.modele import ModeleAvis
     except ImportError as e:
         msg = f"module d'entraînement absent de l'image : {e}"
@@ -352,8 +355,8 @@ def executer(config: Config) -> int:
                     "prediction_sentiment": c.get("prediction_sentiment"),
                     "prediction_humeur": c.get("prediction_humeur"),
                     "auteur": c.get("auteur"),
-                    "corrige_le": c["corrige_le"].isoformat() if hasattr(c["corrige_le"], "isoformat")
-                    else c["corrige_le"],
+                    "corrige_le": c["corrige_le"].isoformat()
+                    if hasattr(c["corrige_le"], "isoformat") else c["corrige_le"],
                     "apprise": True,
                 }],
                 ("correction_id",),
