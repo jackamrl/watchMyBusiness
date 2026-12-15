@@ -427,7 +427,14 @@ async function chargerEtablissement(etablissementId) {
   const selecteur = $("selecteur-semaine");
   selecteur.innerHTML = "";
   if (etat.rapports.length === 0) {
+    $("bandeau-vide").textContent =
+      "Collecte et analyse en cours : cette page se remplit toute seule (quelques minutes).";
     $("bandeau-vide").classList.remove("masque");
+    setTimeout(() => {
+      if (etat.etablissement === etablissementId && !etat.rapports.length) {
+        chargerEtablissement(etablissementId).catch(console.error);
+      }
+    }, 10000);
     return;
   }
   $("bandeau-vide").classList.add("masque");

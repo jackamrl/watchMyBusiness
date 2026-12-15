@@ -64,6 +64,8 @@ export const BusinessSelector: React.FC<BusinessSelectorProps> = ({
               ? `${categoryBusinesses.length} établissements · Vue comparative`
               : selectedBusiness?.synthetique
               ? `${selectedBusiness.typeLibelle ?? 'Restaurant'} · ${selectedBusiness.city} · avis générés (démo)`
+              : !selectedBusiness?.totalReviews
+              ? 'Avis Google Maps'
               : `${selectedBusiness?.city} · ★ ${selectedBusiness?.rating} (${selectedBusiness?.totalReviews.toLocaleString('fr-FR')} avis)`}
           </span>
         </div>

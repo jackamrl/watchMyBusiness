@@ -10,7 +10,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 API = "https://api.apify.com/v2"
@@ -46,9 +46,14 @@ def _appel(url: str, jeton: str, methode: str = "GET", corps: dict | None = None
 
 
 def collecter(
-    jeton: str, url_lieu: str, max_avis: int, langue: str = "fr", delai_max_s: int = 900
+    jeton: str, url_lieu: str, max_avis: int, langue: str = "fr", delai_max_s: int = 900,
+    depuis: date | None = None,
 ) -> tuple[str, list[dict]]:
-    """Lance l'acteur, attend la fin du run, renvoie (run_id, items du dataset)."""
+    """Lance l'acteur, attend la fin du run, renvoie (run_id, items du dataset).
+
+    `depuis` : ne demander que les avis publiés à partir de cette date. Apify facture
+    à l'avis : sans elle, chaque passage repaie des avis déjà en base.
+    """
     lancement = _appel(
         f"{API}/acts/{ACTEUR}/runs",
         jeton,
@@ -59,6 +64,7 @@ def collecter(
             "reviewsSort": "newest",
             "language": langue,
             "personalData": False,
+            **({"reviewsStartDate": depuis.isoformat()} if depuis else {}),
         },
     )["data"]
     run_id = lancement["id"]
@@ -72,7 +78,7 @@ def collecter(
     if statut != "SUCCEEDED":
         raise ErreurApify(f"run {run_id} terminé en {statut}")
     items = _appel(f"{API}/actor-runs/{run_id}/dataset/items?clean=true&format=json", jeton)
-    if not items:
+    if not items and not depuis:  # avec une date, « rien de neuf » est normal
         raise ErreurApify(
             f"run {run_id} sans avis : URL de lieu non reconnue ? "
             f"Journal : {API}/actor-runs/{run_id}/log"

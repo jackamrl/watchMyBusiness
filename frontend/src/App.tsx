@@ -151,6 +151,15 @@ export default function App() {
     };
   }, [apiOk, rafraichir]);
 
+  // Cloud : un établissement sans rapport est en cours de collecte, on guette son arrivée
+  const enCollecte = CLOUD && apiOk && moteur === 'maison' && selectedBusinessId !== 'all'
+    && !jeu(selectedBusinessId)?.semaines.length;
+  useEffect(() => {
+    if (!enCollecte) return;
+    const id = window.setInterval(rafraichir, 10000);
+    return () => window.clearInterval(id);
+  }, [enCollecte, rafraichir]);
+
   // Semaine valide pour l'établissement choisi (chaque restaurant a ses semaines)
   useEffect(() => {
     if (selectedBusinessId === 'all') return;
@@ -175,7 +184,13 @@ export default function App() {
         return;
       }
       const j = jeu(selectedBusinessId);
-      if (!j || !j.semaines.some((w) => w.id === selectedWeekId)) return;
+      if (!j?.semaines.length) { // nouvel établissement : ne pas laisser l'ancien à l'écran
+        setReport(null);
+        setReviews([]);
+        setHistoricalTrends([]);
+        return;
+      }
+      if (!j.semaines.some((w) => w.id === selectedWeekId)) return;
       setReport(await apiService.getRapportDetail(selectedBusinessId, selectedWeekId));
       setReviews((await apiService.getAvis(selectedBusinessId, selectedWeekId)).avis);
       setHistoricalTrends(j.tendances);
@@ -439,6 +454,16 @@ export default function App() {
                   mobileTab === 'reviews' || mobileTab === 'watchy' ? 'hidden lg:block' : 'block'
                 }`}
               >
+                {enCollecte && (
+                  <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100 p-6">
+                    <div className="font-extrabold animate-pulse">Collecte et analyse en cours…</div>
+                    <p className="text-sm mt-1">
+                      Les avis Google de {businessDisplayName} sont récupérés puis classés par notre modèle.
+                      Le tableau se remplira tout seul, en quelques minutes.
+                    </p>
+                  </div>
+                )}
+
                 {/* 1. Week Header & Business Weather Widget */}
                 {report && (
                   <BusinessWeather

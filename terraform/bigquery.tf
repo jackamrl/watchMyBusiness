@@ -371,7 +371,8 @@ resource "google_bigquery_table" "v_kpi_semaine" {
 }
 
 # --------------------------------------------------------------------------- #
-# Référentiel des établissements, piloté par var.etablissements
+# Référentiel des établissements : var.etablissements, plus ceux créés depuis le site.
+# Le MERGE ne touche pas ces derniers ; pour en retirer un, passer actif à FALSE.
 # --------------------------------------------------------------------------- #
 
 locals {
@@ -390,7 +391,6 @@ locals {
       email_manager = s.email_manager, max_avis = s.max_avis,
       langue = s.langue, actif = s.actif
     WHEN NOT MATCHED THEN INSERT ROW
-    WHEN NOT MATCHED BY SOURCE THEN UPDATE SET actif = FALSE
   SQL
 }
 

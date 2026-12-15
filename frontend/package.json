@@ -8,7 +8,7 @@
     "dev:cloud": "vite --mode cloud --port 3000",
     "start": "tsx server.ts",
     "build": "vite build",
-    "build:cloud": "vite build --mode cloud",
+    "build:cloud": "vite build --mode cloud --base=/watchy/",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

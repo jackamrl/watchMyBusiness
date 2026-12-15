@@ -34,6 +34,21 @@ resource "google_cloud_run_v2_job_iam_member" "web_jobs" {
   member   = google_service_account.web.member
 }
 
+# Même droit, nouvelle adresse : sans ce bloc, Terraform le détruirait après l'avoir recréé.
+moved {
+  from = google_cloud_run_v2_job_iam_member.web_boucle
+  to   = google_cloud_run_v2_job_iam_member.web_jobs["boucle"]
+}
+
+# Onboarding : lancer la collecte pour UN établissement passe par une surcharge
+# d'environnement, que run.invoker n'autorise pas (erreur 502 sans ce rôle).
+resource "google_cloud_run_v2_job_iam_member" "web_collecte_ciblee" {
+  name     = google_cloud_run_v2_job.jobs["collecte"].name
+  location = var.region
+  role     = "roles/run.jobsExecutorWithOverrides"
+  member   = google_service_account.web.member
+}
+
 resource "google_cloud_run_v2_service" "web" {
   name                = "wmb-web"
   location            = var.region

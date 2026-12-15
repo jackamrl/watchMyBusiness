@@ -174,6 +174,32 @@ def publier_rapports(
     return {"avis": len(avis), **_ecrire_rapports(cfg, rapports)}
 
 
+def publier_semaines(cfg, etablissement_id: str, version: str, seuil: float, dates) -> int:
+    """Recalcule les rapports des semaines contenant `dates`, depuis les tables du pipeline."""
+    avis = entrepot.requete(
+        cfg,
+        f"""
+        SELECT b.review_id, b.etablissement_id, b.date_avis, b.note, b.texte,
+               a.sentiment, a.humeur, a.confiance, a.themes
+        FROM {cfg.table('avis_bruts')} b
+        JOIN {cfg.table('avis_analyses')} a
+          ON a.review_id = b.review_id AND a.version_prompt = @version
+        WHERE b.etablissement_id = @etab AND b.texte IS NOT NULL
+        ORDER BY b.date_avis
+        """,
+        {"etab": etablissement_id, "version": version},
+    )
+    lundis = {(d - timedelta(days=d.weekday())).isoformat() for d in dates}
+    # Toutes les semaines sont calculées (comparaison à la précédente), seules
+    # les semaines touchées sont écrites.
+    rapports = _rapports_depuis_avis(
+        avis, etablissement_id, version, f"maison-{version}", len(avis) + 1, seuil)
+    rapports = [r for r in rapports if r["periode_debut"] in lundis]
+    if rapports:
+        _ecrire_rapports(cfg, rapports)
+    return len(rapports)
+
+
 def _charger_avis_gemini(cfg) -> list[dict]:
     return entrepot.requete(
         cfg,

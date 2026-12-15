@@ -4,12 +4,13 @@
 .ruff_cache/
 frontend/node_modules/
 frontend/dist/
-modeles/
-data/
+/modeles/
+/data/
 **/__pycache__/
 *.pyc
 .deploiement.log
 deploiement.log
 terraform/.terraform/
+terraform/terraform.tfvars
 agent-transcripts/
 docs/*.pptx

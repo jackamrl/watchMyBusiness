@@ -19,11 +19,12 @@ locals {
 
   # Un seul conteneur, plusieurs jobs : seule la commande change.
   jobs = {
-    collecte = { args = ["collecte"], timeout = "1800s", memoire = "512Mi" }
+    # 2Gi : une collecte ciblée enchaîne l'analyse par le modèle maison.
+    collecte = { args = ["collecte"], timeout = "1800s", memoire = "2Gi" }
     analyse  = { args = ["analyse"], timeout = "1800s", memoire = "2Gi" }
     rapport  = { args = ["rapport"], timeout = "900s", memoire = "512Mi" }
     # Réentraînement léger CPU + reclassement des avis (boucle de feedback).
-    boucle   = { args = ["boucle"], timeout = "3600s", memoire = "4Gi" }
+    boucle = { args = ["boucle"], timeout = "3600s", memoire = "4Gi" }
   }
 
   environnement = {
