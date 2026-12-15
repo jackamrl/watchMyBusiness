@@ -13,6 +13,9 @@ Routes (préfixe /api/demo) :
     POST /simuler-corrections    le gérant corrige N erreurs (avis générés : vérité connue)
     POST /reentrainer            lancer le réentraînement maintenant
     POST /reinitialiser          revenir au modèle de base (efface corrections et versions)
+    POST /watchy                 question au chatbot : notre modèle comprend, les faits
+                                 répondent ; Gemini en secours (GEMINI_API_KEY)
+    GET  /watchy/etat            version du modèle Watchy, secours Gemini actif ou non
 
 Boucle automatique : toutes les 5 s, si au moins BOUCLE_SEUIL nouvelles corrections
 attendent (5 par défaut), le réentraînement part en tâche de fond. Pendant ce temps
@@ -307,6 +310,11 @@ def application(etat: Etat | None = None):
             replay=[D / "l'asdefalafel" / "train_gemini.jsonl"],
             val=[D / "l'asdefalafel" / "val_gemini.jsonl"],
             dossier_modeles=racine / "demo"))
+    if not hasattr(etat, "watchy"):
+        from .watchy import Watchy
+        etat.watchy = Watchy.depuis_environnement(
+            Path(os.environ.get("MODELES", "modeles")) / "watchy" / "watchy-v1",
+            journal_questions=D / "demo" / "watchy" / "questions.jsonl")
 
     app = FastAPI(title="WatchMyBusiness — démo locale")
     app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
@@ -332,6 +340,11 @@ def application(etat: Etat | None = None):
     class Simulation(BaseModel):
         etablissement_id: str
         nb: int = Field(default=10, ge=1, le=50)
+
+    class Question(BaseModel):
+        etablissement_id: str
+        semaine_id: str | None = None
+        question: str = Field(min_length=1, max_length=500)
 
     @app.get("/api/demo/tableau")
     def route_tableau():
@@ -386,6 +399,19 @@ def application(etat: Etat | None = None):
         if not etat.boucle.corrections():
             raise HTTPException(400, "aucune correction à apprendre")
         return {"lance": etat.lancer_reentrainement(), **etat.etat(seuil_auto, auto)}
+
+    @app.get("/api/demo/watchy/etat")
+    def route_watchy_etat():
+        return etat.watchy.etat
+
+    @app.post("/api/demo/watchy")
+    def route_watchy(q: Question):
+        from .watchy import construire_faits
+        try:
+            faits = construire_faits(etat.tableau(), q.etablissement_id, q.semaine_id)
+        except KeyError as err:
+            raise HTTPException(404, "établissement ou semaine inconnus") from err
+        return etat.watchy.repondre(q.question.strip(), faits)
 
     @app.post("/api/demo/reinitialiser")
     def route_reinitialiser():

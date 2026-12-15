@@ -5,7 +5,8 @@ import {
   BusinessLeaderboardEntry,
   ThemeMetric,
 } from '../types';
-import { BUSINESSES, jeu, RapportBrut } from '../data/donnees';
+import { BUSINESSES, jeu, RapportBrut, SOURCE } from '../data/donnees';
+import { boucle } from './boucle';
 import { calculateAverageConfidence, determineBusinessWeather } from '../utils/metrics';
 
 /* Toutes les réponses sont calculées à partir des avis classés par notre modèle NLP
@@ -159,12 +160,41 @@ export const apiService = {
     }));
   },
 
-  /** Assistant Watchy : réponses construites uniquement à partir des faits de la semaine. */
+  /** Assistant Watchy. Avec l'API : NOTRE modèle comprend la question, la réponse vient
+   * des faits de la semaine, Gemini prend le relais si le modèle n'est pas sûr.
+   * Sans l'API : agent à règles local. */
   async chatWithWatchy(
     prompt: string,
-    context: { businessName: string; category: string; weekLabel: string; report: WeeklyReport; reviews: Review[] },
-  ): Promise<{ text: string; citations: string[]; recommendedActions?: string[] }> {
-    return repondre(prompt, context);
+    context: {
+      businessId: string; businessName: string; category: string; weekLabel: string;
+      report: WeeklyReport; reviews: Review[];
+    },
+  ): Promise<{
+    text: string; citations: string[]; recommendedActions?: string[];
+    moteur: 'maison' | 'gemini' | 'repli' | 'regles';
+    comprehension?: { intention: string; theme?: string; confiance: number };
+  }> {
+    if (SOURCE === 'api') {
+      try {
+        const r = await boucle.watchy(context.businessId, context.report.semaine_id, prompt);
+        // [[review_id]] → [AV-0042], l'identifiant affiché dans le fil d'avis
+        const ids = new Map((jeu(context.businessId)?.avis ?? []).map((a) => [a.avis_id, a.client_id]));
+        const text = r.texte.replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => {
+          const c = ids.get(id);
+          return c ? `[${c}]` : '';
+        });
+        return {
+          text,
+          citations: r.citations.map((id) => ids.get(id)).filter((c): c is string => !!c),
+          recommendedActions: r.actions.length ? r.actions : undefined,
+          moteur: r.moteur,
+          comprehension: r.comprehension,
+        };
+      } catch {
+        /* API indisponible : on bascule sur les règles locales */
+      }
+    }
+    return { ...repondre(prompt, context), moteur: 'regles' };
   },
 
   async draftReply(

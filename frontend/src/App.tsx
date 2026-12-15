@@ -630,6 +630,7 @@ export default function App() {
         {report && (
           <WatchyAgentPanel
             key={`${selectedBusinessId}-${report.semaine_id}-${report.nb_avis}`}
+            businessId={selectedBusinessId}
             businessName={businessDisplayName}
             categoryLabel={currentCategory?.label || 'Commerce'}
             currentWeekLabel={selectedWeekId}

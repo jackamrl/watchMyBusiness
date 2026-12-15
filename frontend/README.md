@@ -41,6 +41,19 @@ Sans l'API, le tableau de bord affiche L'As du Fallafel depuis `src/data/donnees
   connue ; le panneau affiche la part de sentiments et d'humeurs justes (avis non corrigés).
 - « Revenir au modèle de base » efface corrections et versions réentraînées.
 
+## Watchy : notre modèle comprend, Gemini en secours
+
+- **Comprendre** : notre Transformer (encodeur du modèle d'avis + 4 têtes) lit la question :
+  intention (résumé, problème n°1, thème, comparaison…), thème, polarité, période.
+- **Répondre** : la réponse est construite avec les chiffres de la semaine et cite les avis.
+- **Secours** : si le modèle n'est pas sûr (confiance < 0,6) ou que la question sort du
+  cadre, Gemini répond à partir des mêmes faits ; un vérificateur rejette tout chiffre ou
+  avis absent des faits. Le badge sous chaque réponse dit qui a répondu.
+- Activer le secours : lancer l'API avec la variable `GEMINI_API_KEY` (clé AI Studio).
+  Sans clé, Watchy le signale et propose ce qu'il sait faire.
+- Entraîner / évaluer : `python -m nlp watchy-entrainer` (≈ 80 s sur Mac, 3 modèles),
+  `python -m nlp watchy-evaluer`, `python -m nlp watchy-comprendre "ta question"`.
+
 ## Mettre à jour les données
 
 Les données sont produites par le module NLP du dépôt (modèle `nlp-S-duo`), depuis la

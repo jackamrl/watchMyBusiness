@@ -116,6 +116,10 @@ export interface WatchyMessage {
   timestamp: string;
   citations?: string[]; // array of client_id or avis_id
   recommendedActions?: string[];
+  /** Qui a répondu : notre modèle, Gemini en secours, repli, ou règles locales (sans API). */
+  moteur?: 'maison' | 'gemini' | 'repli' | 'regles';
+  /** Ce que notre modèle a compris de la question. */
+  comprehension?: { intention: string; theme?: string; confiance: number };
   replyDraft?: {
     forClientId: string;
     reviewSnippet: string;

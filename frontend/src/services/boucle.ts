@@ -42,6 +42,22 @@ export interface EtatBoucle {
   historique: Entrainement[];
 }
 
+export interface ReponseWatchy {
+  texte: string;
+  citations: string[];
+  actions: string[];
+  moteur: 'maison' | 'gemini' | 'repli';
+  comprehension: { intention: string; theme?: string; confiance: number; sur: boolean };
+  duree_ms: number;
+}
+
+export interface EtatWatchy {
+  modele: string | null;
+  seuil: number | null;
+  gemini: boolean;
+  modele_gemini: string;
+}
+
 export interface TypeRestaurant {
   type: string;
   libelle: string;
@@ -114,6 +130,9 @@ export const boucle = {
       max_avis: donnees.max_avis ?? 100,
       collecter: true,
     }),
+  watchy: (etablissement_id: string, semaine_id: string, question: string) =>
+    appel<ReponseWatchy>(`${base()}/watchy`, { etablissement_id, semaine_id, question }),
+  watchyEtat: () => appel<EtatWatchy>(`${base()}/watchy/etat`),
   ajouterAvis: (etablissement_id: string, texte: string, note: number | null) =>
     appel<{ sentiment: SentimentBrut; humeur: Humeur; confiance: number }>(`${base()}/avis`, {
       etablissement_id, texte, note,
