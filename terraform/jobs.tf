@@ -85,6 +85,12 @@ resource "google_cloud_run_v2_job" "jobs" {
     }
   }
 
+  # L'image est changée par le déploiement (GitHub Actions ou deployer.ps1) : sans cette
+  # règle, chaque `terraform apply` remettrait une ancienne version en ligne.
+  lifecycle {
+    ignore_changes = [client, client_version, template[0].template[0].containers[0].image]
+  }
+
   depends_on = [
     google_project_iam_member.pipeline,
     google_bigquery_dataset_iam_member.pipeline,

@@ -79,6 +79,14 @@ try {
 }
 finally { Pop-Location }
 
+Etape "Nouvelle image sur le site et les jobs (Terraform ne la change plus après la création)"
+gcloud run services update wmb-web --image $image --region $Region --project $Projet --quiet
+Verifier "Mise à jour du site"
+foreach ($job in "collecte", "analyse", "rapport", "boucle") {
+    gcloud run jobs update "wmb-$job" --image $image --region $Region --project $Projet --quiet
+    Verifier "Mise à jour de wmb-$job"
+}
+
 $versionsActives = gcloud secrets versions list apify-token --project $Projet --filter="state=ENABLED" --format="value(name)" 2>$null
 if ($env:APIFY_TOKEN -and ($RemplacerJetonApify -or -not $versionsActives)) {
     Etape "Jeton Apify -> Secret Manager"
