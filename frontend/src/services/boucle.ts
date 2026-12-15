@@ -149,7 +149,7 @@ export const boucle = {
       collecter: true,
     }),
   watchy: (etablissement_id: string, semaine_id: string, question: string) =>
-    appel<ReponseWatchy>(`${base()}/watchy`, { etablissement_id, semaine_id, question }),
+    appel<ReponseWatchy>(CLOUD ? '/api/watchy' : `${base()}/watchy`, { etablissement_id, semaine_id, question }),
   watchyEtat: () => appel<EtatWatchy>(`${base()}/watchy/etat`),
   ajouterAvis: (etablissement_id: string, texte: string, note: number | null) =>
     appel<{ sentiment: SentimentBrut; humeur: Humeur; confiance: number }>(`${base()}/avis`, {

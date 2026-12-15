@@ -64,8 +64,35 @@ npm run build:cloud                 # écrit dans frontend/dist/
   avis absent des faits. Le badge sous chaque réponse dit qui a répondu.
 - Activer le secours : lancer l'API avec la variable `GEMINI_API_KEY` (clé AI Studio).
   Sans clé, Watchy le signale et propose ce qu'il sait faire.
-- Entraîner / évaluer : `python -m nlp watchy-entrainer` (≈ 80 s sur Mac, 3 modèles),
+- Entraîner / évaluer : `python -m nlp watchy-entrainer` (≈ 1 min 30 sur Mac, 3 modèles),
   `python -m nlp watchy-evaluer`, `python -m nlp watchy-comprendre "ta question"`.
+- Politesse : « hello », « merci », « qui es-tu ? » reçoivent une vraie réponse ; « bonjour,
+  quel est mon problème ? » est traité comme une question sur le problème.
+- Toujours une réponse : modèle sûr → notre réponse ; sinon Gemini ; Gemini absent, en
+  panne, au-delà de son quota ou rejeté → réponse prudente de notre modèle ; API arrêtée →
+  règles du navigateur (badge « Règles locales »).
+
+| Watchy v2 (décembre) | v1 | v2 |
+|---|---|---|
+| Politesse, 24 questions écrites à la main | 83 % | 100 % |
+| 63 vraies questions : intention juste | 78 % | 79 % |
+| 63 vraies questions : traitées sans Gemini | 82 % | 76 % |
+| Gabarits jamais vus : intention juste | 50 % | 53 % |
+| Gabarits jamais vus : hors sujet envoyé à Gemini | 59 % | 80 % |
+
+Les tests de politesse et les gabarits sont écrits par nous : chiffres à prendre comme
+indicatifs.
+
+### Activer Watchy sur le site (désactivé par défaut)
+
+Sans activation, le site garde les règles du navigateur (aucun coût). Pour l'activer :
+
+1. Déposer le modèle : `gcloud storage cp modeles/watchy/watchy-v2/* gs://<projet>-modeles/watchy-v2/`
+2. Dans `terraform.tfvars` : `watchy_actif = true`, puis `terraform apply`. Le service web
+   passe à 1 Gio, lit le bucket des modèles et peut appeler Gemini (Vertex AI, ou la clé
+   `gemini-api-key` si `gemini_par_cle = true`).
+3. Coût : chaque question non comprise appelle Gemini ; plafond de 200 appels par heure
+   et par instance (`WATCHY_QUOTA`).
 
 ## Mettre à jour les données
 

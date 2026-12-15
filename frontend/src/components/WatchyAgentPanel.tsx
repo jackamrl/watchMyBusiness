@@ -47,7 +47,7 @@ const MoteurBadge: React.FC<{ msg: WatchyMessage }> = ({ msg }) => {
     maison: ['bg-marque-100 text-marque-900 dark:bg-marque-950 dark:text-marque-200', `Notre modèle · ${compris}`],
     gemini: ['bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200', `Secours Gemini · notre modèle : ${compris}`],
     repli: ['bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200', `Sans secours Gemini · notre modèle : ${compris}`],
-    regles: ['bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200', 'Règles locales (API arrêtée)'],
+    regles: ['bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200', 'Règles locales (modèle Watchy indisponible)'],
   };
   const [cls, label] = styles[msg.moteur];
   return (

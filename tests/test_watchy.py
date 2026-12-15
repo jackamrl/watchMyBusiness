@@ -172,7 +172,7 @@ def test_gemini_en_panne_ou_absent_on_se_replie():
         "la queue ?", faits())
     assert r["moteur"] == "maison" and r["texte"].startswith("Je ne suis pas certain")
     r = Watchy(FausseComprehension(comprise("autre")), None).repondre("une blague", faits())
-    assert r["moteur"] == "repli" and "GEMINI_API_KEY" in r["texte"]
+    assert r["moteur"] == "repli" and "Gemini non activé" in r["texte"]
 
 
 def test_construire_faits_semaine_et_precedente():
@@ -186,3 +186,38 @@ def test_construire_faits_semaine_et_precedente():
     assert f["semaines"]["precedente"]["semaine_id"] == "2026-W44"
     assert [a["review_id"] for a in f["avis"]["courante"]] == ["a1"]
     assert watchy.construire_faits(tableau, "x", "2026-W44")["semaines"]["precedente"] is None
+
+
+# ------------------------------------------------------------- politesse
+def test_salutation_adapte_la_reponse_a_la_question():
+    def dire(question, f=None):
+        w = Watchy(FausseComprehension(comprise("salutation")), None)
+        return w.repondre(question, f or faits())["texte"]
+
+    assert dire("hello").startswith("Bonjour !") and "Chez Test" in dire("hello")
+    assert "Très bien" in dire("salut, ça va ?")
+    assert dire("merci beaucoup").startswith("Avec plaisir")
+    assert dire("bonne soirée").startswith("Bonne journée")
+    assert dire("ok").startswith("Parfait")
+    # semaine sans avis : on salue quand même au lieu de parler des avis
+    vide = faits()
+    vide["semaines"]["courante"]["nb_avis"] = 0
+    assert dire("coucou", vide).startswith("Bonjour !")
+
+
+def test_politesse_suivie_d_une_question_garde_l_intention_de_la_question():
+    jeux = watchy_donnees.generer(n_par_gabarit=8)
+    avec_salut = [e for e in jeux["train"] if e["intention"] not in ("salutation", "autre")
+                  and e["question"].lower().split(",")[0].split(" ")[0]
+                  in {s.split(" ")[0] for s in watchy_donnees.SALUTS}]
+    assert avec_salut, "l'augmentation doit produire « bonjour, <question> »"
+    for e in watchy_donnees.QUESTIONS_POLITESSE:
+        for tete, classes in TETES.items():
+            assert e[tete] in classes
+
+
+def test_quota_gemini_par_heure():
+    g = FauxGemini("Bonne question, voyez l'avis [[a2]].")
+    w = Watchy(FausseComprehension(comprise("autre", confiance=0.99)), g, quota_gemini=2)
+    moteurs = [w.repondre("?", faits())["moteur"] for _ in range(3)]
+    assert moteurs == ["gemini", "gemini", "repli"] and g.appels == 2

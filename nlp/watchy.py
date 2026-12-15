@@ -11,8 +11,8 @@ et passer la main à Gemini seulement quand c'est nécessaire.
 Les faits sont ceux du tableau de bord (rapport de la semaine, semaine précédente, avis
 classés) : ni notre modèle ni Gemini ne calculent un chiffre.
 
-    python -m nlp watchy-entrainer                 # modeles/watchy/watchy-v1
-    python -m nlp watchy-evaluer modeles/watchy/watchy-v1
+    python -m nlp watchy-entrainer                 # modeles/watchy/watchy-v2
+    python -m nlp watchy-evaluer modeles/watchy/watchy-v2
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ import os
 import random
 import re
 import time
-from collections import Counter
+import unicodedata
+from collections import Counter, deque
 from datetime import datetime
 from pathlib import Path
 
@@ -57,6 +58,12 @@ def fr(x) -> str:
     if isinstance(x, float) and x.is_integer():
         x = int(x)
     return str(x).replace(".", ",")
+
+
+def _normaliser(texte: str) -> str:
+    """minuscules, sans accents ni espaces superflus."""
+    t = unicodedata.normalize("NFD", texte.lower())
+    return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").split())
 
 
 def _extrait(texte: str, n: int = 140) -> str:
@@ -132,7 +139,7 @@ class Redacteur:
                       key=lambda a: -a["confiance"])
 
     def repondre(self) -> dict:
-        if self.r["nb_avis"] == 0:
+        if self.r["nb_avis"] == 0 and self.c["intention"] not in ("salutation", "aide"):
             return self._sortie(f"Aucun avis n'a été collecté sur la {self.semaine}.")
         texte, actions = getattr(self, f"_{self.c['intention']}")()
         if self.manque_precedente:
@@ -271,8 +278,24 @@ class Redacteur:
         return f"Quelques avis de la {self.semaine} :\n\n" + "\n".join(lignes), []
 
     def _salutation(self):
-        return ("Avec plaisir ! Je reste là si vous voulez le résumé de la semaine, le problème "
-                "n°1 ou l'avis des clients sur un thème.", [])
+        q = _normaliser(self.c.get("question", ""))
+        offre = (f"le résumé de la {self.semaine}, le problème n°1, l'avis des clients sur un "
+                 "thème (attente, prix, service…) ou la comparaison avec la semaine précédente")
+        if any(m in q for m in ("merci", "thank", "thx", "mci")):
+            return f"Avec plaisir ! Je reste là si vous voulez {offre}.", []
+        if any(m in q for m in ("bye", "revoir", "bientot", "a plus", "a+", "demain", "ciao",
+                                "bonne journee", "bonne soiree", "bonne nuit", "see you",
+                                "prochaine", "bon service")):
+            return "Bonne journée ! Revenez quand vous voulez faire le point sur vos avis.", []
+        if q.strip(" !.:)") in ("ok", "okay", "ok ok", "d'accord", "parfait", "super", "top",
+                                "genial", "nickel", "cool", "ca marche", "bien recu", "compris",
+                                "entendu", "great", "perfect", "tres bien", "excellent",
+                                "impec", "note"):
+            return f"Parfait ! Une autre question ? Je peux vous donner {offre}.", []
+        ca_va = any(m in q for m in ("ca va", "vas bien", "how are you"))
+        debut = "Bonjour ! Très bien, merci." if ca_va else "Bonjour !"
+        return (f"{debut} Je suis Watchy, l'assistant de **{self.f['etablissement']}**. "
+                f"Je peux vous donner {offre}. Que voulez-vous savoir ?", [])
 
     def _aide(self):
         return ("Je lis les avis classés par notre modèle et je réponds avec les chiffres de la "
@@ -367,11 +390,26 @@ def verifier(texte: str, faits_json: dict) -> tuple[bool, str, list[str]]:
 # --------------------------------------------------------------------- l'agent
 class Watchy:
     def __init__(self, comprehension: Comprehension | None, client_gemini=None,
-                 modele_gemini: str = MODELE_GEMINI, journal_questions: Path | None = None):
+                 modele_gemini: str = MODELE_GEMINI, journal_questions: Path | None = None,
+                 quota_gemini: int | None = None):
         self.comprehension = comprehension
         self.client_gemini = client_gemini
         self.modele_gemini = modele_gemini
         self.journal_questions = journal_questions
+        # site public : plafond d'appels Gemini par heure (None = illimité)
+        self.quota_gemini = quota_gemini
+        self._appels_gemini: deque[float] = deque()
+
+    def _quota_ok(self) -> bool:
+        if self.quota_gemini is None:
+            return True
+        maintenant = time.monotonic()
+        while self._appels_gemini and maintenant - self._appels_gemini[0] > 3600:
+            self._appels_gemini.popleft()
+        if len(self._appels_gemini) >= self.quota_gemini:
+            return False
+        self._appels_gemini.append(maintenant)
+        return True
 
     @classmethod
     def depuis_environnement(cls, paquet: Path, journal_questions: Path | None = None) -> Watchy:
@@ -408,9 +446,12 @@ class Watchy:
         debut = time.time()
         comprise = (self.comprehension.comprendre(question) if self.comprehension
                     else {"intention": "autre", "confiance": 0.0, "sur": False})
+        contexte = {**comprise, "question": question}  # le rédacteur adapte la politesse
         sortie, raison = None, ""
         if comprise["sur"]:
-            sortie = {**Redacteur(faits, comprise).repondre(), "moteur": "maison"}
+            sortie = {**Redacteur(faits, contexte).repondre(), "moteur": "maison"}
+        elif self.client_gemini is not None and not self._quota_ok():
+            raison = "quota horaire de Gemini atteint"
         elif self.client_gemini is not None:
             try:
                 g = self._gemini(question, faits)
@@ -423,11 +464,11 @@ class Watchy:
                 journal.warning("Gemini indisponible : %s", e)
                 raison = "Gemini indisponible"
         else:
-            raison = "secours Gemini non configuré (GEMINI_API_KEY absente)"
+            raison = "secours Gemini non activé"
         if sortie is None:
             if comprise["intention"] != "autre" and comprise["confiance"] >= 0.35:
                 # le modèle a une idée, même peu sûre : mieux vaut une réponse chiffrée
-                sortie = {**Redacteur(faits, comprise).repondre(), "moteur": "maison"}
+                sortie = {**Redacteur(faits, contexte).repondre(), "moteur": "maison"}
                 sortie["texte"] = ("Je ne suis pas certain d'avoir bien compris ; voici ce "
                                    "que je peux vous dire.\n\n") + sortie["texte"]
             else:
@@ -599,12 +640,14 @@ def _exactitudes(modele, tokenizer, exemples: list[dict], appareil: str) -> dict
 def evaluer(paquet: Path, test: list[dict] | None = None) -> dict:
     """Exactitude par tête et qualité de l'aiguillage maison / Gemini, sur les gabarits
     jamais vus et sur les questions écrites à la main."""
-    from .watchy_donnees import QUESTIONS_REELLES, generer
+    from .watchy_donnees import QUESTIONS_POLITESSE, QUESTIONS_REELLES, generer
 
     comp = Comprehension(paquet)
     test = test if test is not None else generer()["test"]
     resultats = {}
-    for nom, jeu in (("gabarits_inedits", test), ("questions_reelles", QUESTIONS_REELLES)):
+    jeux = (("gabarits_inedits", test), ("questions_reelles", QUESTIONS_REELLES),
+            ("politesse", QUESTIONS_POLITESSE))
+    for nom, jeu in jeux:
         preds = comp.comprendre_lot([e["question"] for e in jeu])
         exact = {k: round(sum(p[k] == e[k] for p, e in zip(preds, jeu, strict=True))
                           / len(jeu), 3) for k in TETES}

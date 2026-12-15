@@ -5,6 +5,7 @@ import {
   BusinessLeaderboardEntry,
   ThemeMetric,
 } from '../types';
+import { politesse } from '../utils/politesse';
 import { BUSINESSES, completerSemaine, jeu, RapportBrut, semaineParDefaut, SOURCE } from '../data/donnees';
 import { boucle } from './boucle';
 import { calculateAverageConfidence, determineBusinessWeather } from '../utils/metrics';
@@ -180,7 +181,7 @@ export const apiService = {
     moteur: 'maison' | 'gemini' | 'repli' | 'regles';
     comprehension?: { intention: string; theme?: string; confiance: number };
   }> {
-    if (SOURCE === 'api') {
+    if (SOURCE === 'api' || SOURCE === 'cloud') {
       try {
         const r = await boucle.watchy(context.businessId, context.report.semaine_id, prompt);
         // [[review_id]] → [AV-0042], l'identifiant affiché dans le fil d'avis
@@ -250,6 +251,9 @@ function repondre(
   const variation = r.variation_pts == null
     ? "pas de semaine précédente pour comparer"
     : `${r.variation_pts > 0 ? '+' : ''}${fr(r.variation_pts)} pts d'avis positifs par rapport à la semaine précédente`;
+
+  const poli = politesse(prompt, ctx.businessName, ctx.weekLabel);
+  if (poli) return { text: poli, citations };
 
   if (r.nb_avis === 0) {
     return { text: `Aucun avis n'a été collecté sur la ${ctx.weekLabel}.`, citations };

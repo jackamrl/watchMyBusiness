@@ -241,12 +241,17 @@ G = {
         "Les verbatims {pol} {p} ?", "Un exemple concret ?",
         "Show me {pol_en} reviews",
     ],
+    # Politesse : vocabulaire fermé, tiré dans des listes ({salut}, {merci}, {ok}, {bye}).
+    # Les gabarits mis de côté pour le test sont des tournures, pas des mots inconnus.
     "salutation": [
-        "Bonjour", "Salut Watchy", "Merci !", "Merci beaucoup", "Coucou", "Hello",
-        "Bonsoir", "Super merci", "Ok merci", "Top, merci Watchy", "Hey", "Thanks",
-        "Bonjour Watchy, ça va ?", "Parfait", "D'accord merci", "Génial", "Salut",
-        "Merci pour l'info", "Bonne journée", "À plus", "Cool merci", "Bien reçu",
-        "Excellent, merci", "Ça marche", "Yo", "Good morning", "Bye",
+        "{salut}", "{salut} Watchy", "{salut} !", "{salut}, ça va ?", "{salut} Watchy, ça va ?",
+        "{salut}, comment tu vas ?", "{salut}, tu vas bien ?", "{salut} {salut}",
+        "{salut} à toi", "{salut} l'ami", "{merci}", "{merci} !", "{merci} Watchy",
+        "{ok}, {merci}", "{ok} !", "{ok}", "{bye}", "{merci}, {bye}", "{ok}, {bye}",
+        "{merci} pour ta réponse", "{merci} pour l'info", "{merci} c'est clair",
+        "ça va ?", "tu vas bien ?", "comment ça va ?", "how are you?", "{salut}, how are you?",
+        "{salut} toi", "{merci}, c'est top", "{ok} {merci}", "{salut}, je suis là",
+        "{salut}, me revoilà", "{bye} Watchy", "{merci} et {bye}", "{salut} :)", "{merci} :)",
     ],
     "aide": [
         "Que sais-tu faire ?", "Comment tu marches ?", "Aide", "Tu sers à quoi ?",
@@ -256,7 +261,12 @@ G = {
         "Comment ça marche ici ?", "Tu es qui ?", "Je peux te demander quoi ?",
         "Des exemples de questions ?", "Mode d'emploi ?", "Comment je m'en sers ?",
         "Qu'est-ce que tu sais sur mes {av} ?", "Tes capacités ?", "Que peux-tu analyser ?",
-        "Tu peux m'aider comment ?", "What can you do?",
+        "Tu peux m'aider comment ?", "What can you do?", "Qui es-tu ?", "T'es qui toi ?",
+        "Présente-toi", "Tu es une IA ?", "Tu es un robot ?", "Comment tu t'appelles ?",
+        "{salut}, tu fais quoi ?", "{salut}, que sais-tu faire ?", "{salut}, tu es qui ?",
+        "Who are you?", "{salut}, comment ça marche ?", "Par quoi je commence ?",
+        "Je ne sais pas quoi te demander", "Tu peux m'expliquer ce que tu fais ?",
+        "{salut}, aide-moi", "Tu comprends quoi comme questions ?", "Help me",
     ],
     "autre": [
         "Comment augmenter mon chiffre d'affaires ?", "Écris-moi un post Instagram",
@@ -299,8 +309,26 @@ G = {
         "Que pense Gemini de mon resto ?", "Résume-moi l'actualité",
         "Combien coûte une pub Google ?", "Comment devenir franchisé ?",
         "bla bla", "...", "test", "a", "1234",
+        "Quelle heure est-il ?", "Tu aimes les falafels ?", "Raconte-moi ta journée",
+        "Je m'ennuie", "Tu es de quelle équipe de foot ?", "Chante-moi une chanson",
+        "{salut}, quel temps fait-il ?", "{salut}, tu connais un bon resto ?",
+        "{salut}, écris-moi un tweet", "Combien font 12 fois 8 ?", "Tu préfères Paris ou Lyon ?",
+        "Donne-moi un conseil de vie", "Quelle est la date d'aujourd'hui ?",
     ],
 }
+
+SALUTS = ["bonjour", "salut", "coucou", "hello", "bonsoir", "hey", "hi", "yo", "re", "slt",
+          "bjr", "cc", "wesh", "salam", "hola", "good morning", "good evening", "hey there",
+          "rebonjour", "bonjour bonjour", "hello hello", "kikou", "allo", "bonjour à vous"]
+MERCIS = ["merci", "merci beaucoup", "merci bien", "super merci", "top merci", "thanks",
+          "thank you", "thx", "merci mille fois", "un grand merci", "parfait merci",
+          "nickel merci", "génial merci", "mci", "merci infiniment", "cool merci"]
+OKS = ["ok", "d'accord", "parfait", "super", "génial", "top", "nickel", "cool", "ça marche",
+       "bien reçu", "compris", "entendu", "great", "perfect", "très bien", "okay", "ok ok",
+       "excellent", "impec", "noté"]
+BYES = ["bonne journée", "bonne soirée", "à plus", "à demain", "bye", "au revoir", "à bientôt",
+        "ciao", "see you", "bonne nuit", "a+", "à la prochaine", "bon service"]
+POLITESSE = {"{salut}": SALUTS, "{merci}": MERCIS, "{ok}": OKS, "{bye}": BYES}
 
 TEST_FRACTION = 5  # 1 gabarit sur 5 réservé au test
 
@@ -327,9 +355,17 @@ def _faute(rng: random.Random, s: str) -> str:
     return s[:i] + s[i + 1] + s[i] + s[i + 2:]
 
 
-def _varier(rng: random.Random, q: str) -> str:
+def _varier(rng: random.Random, q: str, intention: str = "") -> str:
     q = " ".join(q.split()).replace(" ,", ",")
     q = q[0].upper() + q[1:] if q else q
+    if intention not in ("salutation", "autre", "") and rng.random() < 0.15:
+        # « Bonjour, quel est mon problème n°1 ? » reste une question sur le problème
+        sal = rng.choice(SALUTS)
+        debut = rng.choice([f"{sal}, ", f"{sal} Watchy, ", f"{sal} ! ", f"{sal} "])
+        q = debut + q[0].lower() + q[1:]
+        q = q[0].upper() + q[1:]
+    elif intention not in ("salutation", "") and rng.random() < 0.05:
+        q = q.rstrip(" ?!.") + rng.choice([", merci", " merci", ", thanks", " stp merci"])
     if rng.random() < 0.15:
         q = rng.choice(["Watchy, ", "Dis-moi, ", "Stp ", "Hey Watchy ", "Alors ", "Dis ",
                         "Question : ", "Euh ", "Au fait, "]) + q[0].lower() + q[1:]
@@ -374,6 +410,9 @@ def _instancier(rng: random.Random, intention: str, gabarit: str) -> dict:
             q = q.replace("{p}", rng.choice(PRECEDENTE))
         else:
             q = q.replace("{p}", rng.choice(COURANTE))
+    for cle, mots in POLITESSE.items():
+        while cle in q:
+            q = q.replace(cle, rng.choice(mots), 1)
     while "{cl}" in q:
         q = q.replace("{cl}", rng.choice(CLIENTS), 1)
     while "{av}" in q:
@@ -382,7 +421,7 @@ def _instancier(rng: random.Random, intention: str, gabarit: str) -> dict:
          .replace("d'critiques", "de critiques").replace("d'notes", "de notes") \
          .replace("d'reviews", "de reviews").replace("à les", "aux").replace("de les", "des") \
          .replace("de le ", "du ").replace("à le ", "au ")
-    return {"question": _varier(rng, q), "intention": intention, "theme": theme,
+    return {"question": _varier(rng, q, intention), "intention": intention, "theme": theme,
             "polarite": polarite, "periode": periode}
 
 
@@ -395,7 +434,7 @@ def generer(n_par_gabarit: int = 30, graine: int = 0) -> dict[str, list[dict]]:
             part = "test" if k % TEST_FRACTION == TEST_FRACTION - 1 else "train"
             # un gabarit à variables donne beaucoup de variantes ; un gabarit fixe, peu
             variables = any(v in gabarit for v in ("{t}", "{p}", "{cl}", "{av}", "{pol}",
-                                                   "{tp}"))
+                                                   "{tp}", *POLITESSE))
             n = n_par_gabarit if variables else max(6, n_par_gabarit // 4)
             vus = set()
             for _ in range(n):
@@ -479,4 +518,33 @@ QUESTIONS_REELLES = [
     _q("aide moi à recruter un cuisinier", "autre"),
     _q("what's the main complaint?", "probleme"),
     _q("how many reviews last week?", "chiffres", periode="precedente"),
+]
+
+# Troisième test, écrit à la main avant le réentraînement de décembre : politesse,
+# présentation, et salutation suivie d'une vraie question (c'est la question qui compte).
+QUESTIONS_POLITESSE = [
+    _q("hello", "salutation"),
+    _q("coucou", "salutation"),
+    _q("Bonjour Watchy !", "salutation"),
+    _q("slt", "salutation"),
+    _q("hey ça va ?", "salutation"),
+    _q("re", "salutation"),
+    _q("bonsoir watchy", "salutation"),
+    _q("merci beaucoup !", "salutation"),
+    _q("ok super", "salutation"),
+    _q("bonne soirée", "salutation"),
+    _q("cool, merci watchy", "salutation"),
+    _q("hi there", "salutation"),
+    _q("qui es-tu ?", "aide"),
+    _q("tu es une IA ?", "aide"),
+    _q("hi, what can you do?", "aide"),
+    _q("salut, tu sers à quoi ?", "aide"),
+    _q("quelle heure est-il ?", "autre"),
+    _q("salut, tu me fais une blague ?", "autre"),
+    _q("salut, quel est mon problème principal cette semaine ?", "probleme"),
+    _q("hello, résume-moi la semaine", "resume"),
+    _q("bonjour, que disent les clients du prix ?", "theme", theme="prix"),
+    _q("coucou, combien d'avis cette semaine ?", "chiffres"),
+    _q("hey, on fait mieux que la semaine dernière ?", "comparaison"),
+    _q("bonjour, des avis à vérifier ?", "a_verifier"),
 ]

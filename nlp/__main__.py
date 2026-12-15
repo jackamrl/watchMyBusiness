@@ -251,17 +251,17 @@ def main() -> int:
 
     c = sous.add_parser("watchy-entrainer", help="Watchy : compréhension des questions")
     c.add_argument("--base", default="modeles/fallafel/nlp-S-duo")
-    c.add_argument("--sortie", default="modeles/watchy/watchy-v1")
+    c.add_argument("--sortie", default="modeles/watchy/watchy-v2")
     c.add_argument("--epoques", type=int, default=12)
     c.add_argument("--lr", type=float, default=3e-4)
     c.add_argument("--blocs-entraines", type=int, default=4)
 
     c = sous.add_parser("watchy-evaluer", help="Watchy : exactitude et aiguillage Gemini")
-    c.add_argument("paquet", nargs="?", default="modeles/watchy/watchy-v1")
+    c.add_argument("paquet", nargs="?", default="modeles/watchy/watchy-v2")
 
     c = sous.add_parser("watchy-comprendre", help="Watchy : ce que le modèle comprend")
     c.add_argument("question")
-    c.add_argument("--paquet", default="modeles/watchy/watchy-v1")
+    c.add_argument("--paquet", default="modeles/watchy/watchy-v2")
 
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
