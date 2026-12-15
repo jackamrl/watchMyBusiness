@@ -20,8 +20,7 @@ Depuis le site      nouvel établissement ─▶ wmb-collecte ciblé : collecte,
                     correction d'un avis ─▶ wmb-boucle : réentraînement, puis garde-fou
 ```
 
-Le service public `wmb-web` sert le tableau de bord complet sur `/watchy/`, une page simple
-sur `/` et l'API sur `/api/`.
+Le service public `wmb-web` sert le tableau de bord sur `/` et l'API sur `/api/`.
 
 ## Structure du dépôt
 
@@ -32,7 +31,7 @@ app/watchmybusiness/     image Docker unique (jobs + service web)
   rapport.py, courriel.py  rapport du lundi et e-mails
   onboarding.py          création d'un établissement depuis le site
   boucle_cloud.py        corrections du gérant et réentraînement
-  web.py, static/        API et page simple
+  web.py                 API et service du tableau de bord
 nlp/                     entraînement, évaluation, démo locale, Watchy (python -m nlp …)
 frontend/                tableau de bord React (démo locale et cloud)
 terraform/               toute l'infrastructure GCP

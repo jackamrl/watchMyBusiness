@@ -17,8 +17,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && pip install --no-cache-dir numpy==2.2.6
 
 COPY app/watchmybusiness ./watchmybusiness
-# Tableau de bord complet, servi sous /watchy/ (la page statique reste sur /).
-COPY --from=front /front/dist ./watchmybusiness/static/watchy
+# Tableau de bord React, servi à la racine.
+COPY --from=front /front/dist ./watchmybusiness/static
 # Entraînement de la boucle de rétroaction (finetune léger).
 COPY nlp ./nlp
 

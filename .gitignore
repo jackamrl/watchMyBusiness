@@ -12,6 +12,9 @@ terraform/terraform.tfvars
 *.tfplan
 deploiement.log
 
+# Front construit dans l'image
+app/watchmybusiness/static/
+
 # NLP maison : données et modèles (volumineux, régénérables)
 data/
 modeles/

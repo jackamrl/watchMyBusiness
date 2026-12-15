@@ -36,7 +36,7 @@ npm run build:cloud                 # écrit dans frontend/dist/
   réentraînement ne sont proposés que sur « Notre modèle ».
 - **Attention** : `dev:cloud` parle à la **vraie** API. Corriger un avis écrit dans BigQuery et
   peut lancer le job `wmb-boucle`. Autre cible : variable `VITE_API_BASE`.
-- Le build ne va plus dans `app/watchmybusiness/static/` : il effaçait la page de production.
+- En production, le Dockerfile construit ce front et `wmb-web` le sert à la racine.
 
 ## Démo : plusieurs restaurants et boucle d'apprentissage
 

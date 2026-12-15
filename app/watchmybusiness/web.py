@@ -18,6 +18,7 @@ SOURCE_DONNEES=local : les mêmes routes lisent un fichier JSON produit par
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
@@ -31,8 +32,10 @@ from . import config as configuration
 from . import entrepot, taxonomie
 from .entrepot import serialisable
 
-STATIQUE = Path(__file__).parent / "static"
+# Front React, construit par le Dockerfile (en local : `npm run build:cloud`, puis FRONT=…/dist).
+STATIQUE = Path(os.environ.get("FRONT") or Path(__file__).parent / "static")
 DUREE_CACHE_S = 300
+journal = logging.getLogger(__name__)
 SENTIMENTS = {"POSITIF", "NEGATIF", "NEUTRE", "MIXTE"}
 SEUIL = float(os.environ.get("SEUIL_CONFIANCE", "0.92"))  # sous ce seuil : « à vérifier »
 # Version d'analyses à privilégier dans le tableau de bord (ex. fallafel-v3+fallafel-v4).
@@ -339,6 +342,7 @@ def _invalider_cache_avis() -> None:
 
 def creer_application():
     from fastapi import FastAPI, HTTPException, Query
+    from fastapi.responses import RedirectResponse
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
@@ -455,7 +459,17 @@ def creer_application():
     def route_sante():
         return {"statut": "ok"}
 
-    app.mount("/", StaticFiles(directory=STATIQUE, html=True), name="statique")
+    # Ancienne adresse du tableau de bord, présente dans des e-mails déjà envoyés.
+    @app.get("/watchy")
+    @app.get("/watchy/{reste:path}")
+    def route_ancienne_adresse(reste: str = ""):
+        del reste
+        return RedirectResponse("/")
+
+    if STATIQUE.is_dir():
+        app.mount("/", StaticFiles(directory=STATIQUE, html=True), name="statique")
+    else:
+        journal.warning("front absent (%s) : seule l'API est servie", STATIQUE)
     return app
 
 

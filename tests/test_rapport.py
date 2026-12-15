@@ -94,5 +94,5 @@ def test_courriel_contient_kpi_synthese_et_themes():
     corps_html = message.get_body(("html",)).get_content()
     assert "<b>attente</b>" in corps_html
     assert "• Un serveur" in corps_html  # rapport rédigé par Gemini : texte conservé
-    assert "4,1&nbsp;/&nbsp;5" in corps_html and "/watchy/" in corps_html
+    assert "4,1&nbsp;/&nbsp;5" in corps_html and "Ouvrir le tableau de bord" in corps_html
     assert "Attente" in corps_html

@@ -19,7 +19,7 @@ journal = logging.getLogger(__name__)
 
 # Les messageries ignorent les feuilles de style et flexbox : tableaux et styles en ligne.
 URL_TABLEAU = os.environ.get(
-    "URL_TABLEAU", "https://wmb-web-dvkcxrfe6q-ew.a.run.app/watchy/")
+    "URL_TABLEAU", "https://wmb-web-dvkcxrfe6q-ew.a.run.app/")
 VERT, ROUGE, AMBRE, GRIS = "#059669", "#e11d48", "#d97706", "#64748b"
 ENCRE, DOUX, TRAIT = "#0f172a", "#64748b", "#e2e8f0"
 TENDANCES = {
