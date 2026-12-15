@@ -121,7 +121,8 @@ def construire(etab: dict, rapport: dict) -> EmailMessage:
         f"{rapport['nb_avis']} avis · note moyenne {_fr(rapport['note_moyenne'])} / 5 · "
         f"{_fr(rapport['pct_positif'])} % positifs · {_fr(rapport['pct_negatif'])} % négatifs"
     )
-    message.set_content(f"{entete}\n\n{rapport['synthese']}\n\nTableau de bord : {URL_TABLEAU}")
+    message.set_content(
+        f"{entete}\n\n{rapport['synthese']}\n\nTableau de bord : {URL_TABLEAU}")
     nom = html.escape(nom_brut)
     forts, faibles = (json.loads(rapport.get(c) or "[]")[:4]
                       for c in ("top_positifs", "top_negatifs"))
@@ -143,7 +144,8 @@ def construire(etab: dict, rapport: dict) -> EmailMessage:
  style="max-width:600px;border-radius:16px;font-family:Arial,Helvetica,sans-serif;
  font-size:14px;line-height:1.5;color:{ENCRE}">
 <tr><td bgcolor="{ENCRE}" style="padding:20px 28px;border-radius:16px 16px 0 0;color:#ffffff">
-<div style="font-size:19px;font-weight:bold">Watch<span style="color:#34d399">My</span>Business</div>
+<div style="font-size:19px;font-weight:bold">
+Watch<span style="color:#34d399">My</span>Business</div>
 <div style="font-size:12px;color:#cbd5e1">Satisfaction client, semaine après semaine</div></td></tr>
 <tr><td style="padding:26px 28px 30px">
 <h2 style="margin:0;font-size:24px;line-height:1.25">{nom}</h2>
