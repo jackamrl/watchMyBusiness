@@ -367,7 +367,6 @@ export default function App() {
         onAddBusiness={apiOk ? () => setAjoutOuvert(true) : undefined}
         moteur={moteur}
         onSelectMoteur={CLOUD ? setMoteur : undefined}
-        reviewCount={report?.nb_avis ?? reviews.length}
         lastCollectTime={lastCollectTime}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}

@@ -113,6 +113,7 @@ export interface Semaine {
   id: string;
   label: string;
   dates: string;
+  nbAvis: number;
   isCurrent: boolean;
 }
 
@@ -125,7 +126,8 @@ export interface JeuEtablissement {
   fiche: EtablissementBrut;
 }
 
-const NB_SEMAINES = 12;
+const NB_SEMAINES = 26; // proposées dans le sélecteur
+const NB_SEMAINES_TENDANCE = 12; // affichées dans les courbes
 
 const SENTIMENTS: Record<SentimentBrut, SentimentType> = {
   POSITIF: 'POSITIVE',
@@ -188,6 +190,7 @@ function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string):
     id: r.semaine_id,
     label: `Semaine ${r.semaine_id}`,
     dates: `Du ${moisCourt(r.periode_debut)} au ${moisCourt(r.periode_fin)}`,
+    nbAvis: r.nb_avis,
     isCurrent: i === 0,
   }));
   const semaineDe = (iso: string) =>
@@ -220,7 +223,7 @@ function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string):
     rapports,
     semaines,
     avis,
-    tendances: [...rapports].reverse().map((r) => ({
+    tendances: rapports.slice(0, NB_SEMAINES_TENDANCE).reverse().map((r) => ({
       semaine_id: r.semaine_id,
       label: r.semaine_id.slice(5),
       pct_positifs: r.nb_avis ? r.pct_positif : null,

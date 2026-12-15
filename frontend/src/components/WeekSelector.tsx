@@ -6,14 +6,12 @@ interface WeekSelectorProps {
   weeks: Semaine[];
   currentWeekId: string;
   onSelectWeek: (weekId: string) => void;
-  reviewCount?: number;
 }
 
 export const WeekSelector: React.FC<WeekSelectorProps> = ({
   weeks: WEEKS_LIST,
   currentWeekId,
   onSelectWeek,
-  reviewCount,
 }) => {
   const currentIndex = WEEKS_LIST.findIndex((w) => w.id === currentWeekId);
   const currentWeek = WEEKS_LIST[currentIndex] || WEEKS_LIST[0];
@@ -47,22 +45,21 @@ export const WeekSelector: React.FC<WeekSelectorProps> = ({
         <ChevronLeft className="w-4 h-4" />
       </button>
 
-      <div className="flex items-center gap-2 px-2.5 py-0.5">
+      <label className="flex items-center gap-2 pl-2 pr-1 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 focus-within:ring-2 focus-within:ring-emerald-500">
         <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <div className="flex flex-col text-left">
-          <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
-            {currentWeek.id}
-            {reviewCount !== undefined && (
-              <span className="font-normal text-slate-600 dark:text-slate-400 ml-1.5">
-                · {reviewCount} avis
-              </span>
-            )}
-          </span>
-          <span className="text-[10px] text-slate-600 dark:text-slate-400 leading-tight">
-            {currentWeek.dates}
-          </span>
-        </div>
-      </div>
+        <select
+          value={currentWeek.id}
+          onChange={(e) => onSelectWeek(e.target.value)}
+          aria-label="Choisir une semaine"
+          className="max-w-[290px] py-1.5 bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+        >
+          {WEEKS_LIST.map((w) => (
+            <option key={w.id} value={w.id} className="text-slate-900 bg-white dark:text-white dark:bg-slate-800">
+              {w.id.slice(5)} · {w.dates} · {w.nbAvis} avis
+            </option>
+          ))}
+        </select>
+      </label>
 
       <button
         type="button"

@@ -16,7 +16,6 @@ interface TopBarProps {
   onSelectWeek: (id: string) => void;
   weeks: Semaine[];
   onAddBusiness?: () => void;
-  reviewCount: number;
   lastCollectTime: string;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
@@ -36,7 +35,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onSelectWeek,
   weeks,
   onAddBusiness,
-  reviewCount,
   lastCollectTime,
   isDarkMode,
   onToggleDarkMode,
@@ -172,7 +170,6 @@ export const TopBar: React.FC<TopBarProps> = ({
               weeks={weeks}
               currentWeekId={selectedWeekId}
               onSelectWeek={onSelectWeek}
-              reviewCount={reviewCount}
             />
           </div>
         </div>
