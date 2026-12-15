@@ -1,0 +1,527 @@
+{
+  "version": "watchy-v1",
+  "base": "modeles/fallafel/nlp-S-duo",
+  "appareil": "mps",
+  "duree_s": 83.1,
+  "nb_modeles": 3,
+  "nb_train": 4884,
+  "nb_val": 542,
+  "nb_test": 1386,
+  "blocs_entraines": 4,
+  "epoques": 12,
+  "lr": 0.0003,
+  "seuil": 0.6,
+  "membres": [
+    {
+      "graine": 0,
+      "historique": [
+        {
+          "epoque": 1,
+          "perte": 3.5732,
+          "intention": 0.4391,
+          "theme": 0.7934,
+          "polarite": 0.9594,
+          "periode": 0.8948
+        },
+        {
+          "epoque": 2,
+          "perte": 1.6028,
+          "intention": 0.8561,
+          "theme": 0.8875,
+          "polarite": 0.9871,
+          "periode": 0.952
+        },
+        {
+          "epoque": 3,
+          "perte": 0.6652,
+          "intention": 0.9207,
+          "theme": 0.9428,
+          "polarite": 0.9908,
+          "periode": 0.9779
+        },
+        {
+          "epoque": 4,
+          "perte": 0.3442,
+          "intention": 0.9631,
+          "theme": 0.9613,
+          "polarite": 0.9889,
+          "periode": 0.9926
+        },
+        {
+          "epoque": 5,
+          "perte": 0.1977,
+          "intention": 0.9686,
+          "theme": 0.9815,
+          "polarite": 0.9871,
+          "periode": 0.9852
+        },
+        {
+          "epoque": 6,
+          "perte": 0.1186,
+          "intention": 0.9668,
+          "theme": 0.9852,
+          "polarite": 0.9926,
+          "periode": 0.9908
+        },
+        {
+          "epoque": 7,
+          "perte": 0.0772,
+          "intention": 0.9705,
+          "theme": 0.9926,
+          "polarite": 0.9871,
+          "periode": 0.9963
+        },
+        {
+          "epoque": 8,
+          "perte": 0.0415,
+          "intention": 0.9742,
+          "theme": 0.9908,
+          "polarite": 0.9889,
+          "periode": 0.9945
+        },
+        {
+          "epoque": 9,
+          "perte": 0.0218,
+          "intention": 0.9908,
+          "theme": 0.9963,
+          "polarite": 0.9926,
+          "periode": 0.9908
+        },
+        {
+          "epoque": 10,
+          "perte": 0.0147,
+          "intention": 0.9852,
+          "theme": 0.9945,
+          "polarite": 0.9945,
+          "periode": 0.9982
+        },
+        {
+          "epoque": 11,
+          "perte": 0.0089,
+          "intention": 0.9852,
+          "theme": 0.9945,
+          "polarite": 0.9926,
+          "periode": 0.9982
+        },
+        {
+          "epoque": 12,
+          "perte": 0.0088,
+          "intention": 0.9852,
+          "theme": 0.9945,
+          "polarite": 0.9945,
+          "periode": 0.9982
+        }
+      ]
+    },
+    {
+      "graine": 1,
+      "historique": [
+        {
+          "epoque": 1,
+          "perte": 3.4021,
+          "intention": 0.525,
+          "theme": 0.7403,
+          "polarite": 0.9443,
+          "periode": 0.9239
+        },
+        {
+          "epoque": 2,
+          "perte": 1.5453,
+          "intention": 0.8516,
+          "theme": 0.8497,
+          "polarite": 0.974,
+          "periode": 0.961
+        },
+        {
+          "epoque": 3,
+          "perte": 0.675,
+          "intention": 0.9276,
+          "theme": 0.9332,
+          "polarite": 0.9759,
+          "periode": 0.9814
+        },
+        {
+          "epoque": 4,
+          "perte": 0.3693,
+          "intention": 0.9462,
+          "theme": 0.9481,
+          "polarite": 0.9814,
+          "periode": 0.9852
+        },
+        {
+          "epoque": 5,
+          "perte": 0.2124,
+          "intention": 0.9703,
+          "theme": 0.9722,
+          "polarite": 0.9889,
+          "periode": 0.9889
+        },
+        {
+          "epoque": 6,
+          "perte": 0.1272,
+          "intention": 0.9666,
+          "theme": 0.974,
+          "polarite": 0.9926,
+          "periode": 0.987
+        },
+        {
+          "epoque": 7,
+          "perte": 0.0757,
+          "intention": 0.9722,
+          "theme": 0.9852,
+          "polarite": 0.9963,
+          "periode": 0.9926
+        },
+        {
+          "epoque": 8,
+          "perte": 0.0438,
+          "intention": 0.9777,
+          "theme": 0.9889,
+          "polarite": 0.9963,
+          "periode": 0.9981
+        },
+        {
+          "epoque": 9,
+          "perte": 0.0262,
+          "intention": 0.9814,
+          "theme": 0.9907,
+          "polarite": 1.0,
+          "periode": 0.9981
+        },
+        {
+          "epoque": 10,
+          "perte": 0.0155,
+          "intention": 0.9833,
+          "theme": 0.987,
+          "polarite": 1.0,
+          "periode": 0.9981
+        },
+        {
+          "epoque": 11,
+          "perte": 0.0125,
+          "intention": 0.9833,
+          "theme": 0.987,
+          "polarite": 0.9981,
+          "periode": 0.9981
+        },
+        {
+          "epoque": 12,
+          "perte": 0.0104,
+          "intention": 0.9814,
+          "theme": 0.987,
+          "polarite": 0.9981,
+          "periode": 0.9981
+        }
+      ]
+    },
+    {
+      "graine": 2,
+      "historique": [
+        {
+          "epoque": 1,
+          "perte": 3.5492,
+          "intention": 0.4871,
+          "theme": 0.8321,
+          "polarite": 0.9391,
+          "periode": 0.9317
+        },
+        {
+          "epoque": 2,
+          "perte": 1.5309,
+          "intention": 0.8376,
+          "theme": 0.893,
+          "polarite": 0.9705,
+          "periode": 0.9613
+        },
+        {
+          "epoque": 3,
+          "perte": 0.6668,
+          "intention": 0.9059,
+          "theme": 0.9465,
+          "polarite": 0.9834,
+          "periode": 0.9723
+        },
+        {
+          "epoque": 4,
+          "perte": 0.3619,
+          "intention": 0.9465,
+          "theme": 0.9705,
+          "polarite": 0.9797,
+          "periode": 0.9908
+        },
+        {
+          "epoque": 5,
+          "perte": 0.2043,
+          "intention": 0.9539,
+          "theme": 0.9668,
+          "polarite": 0.9889,
+          "periode": 0.9889
+        },
+        {
+          "epoque": 6,
+          "perte": 0.1376,
+          "intention": 0.9686,
+          "theme": 0.9852,
+          "polarite": 0.9908,
+          "periode": 0.9871
+        },
+        {
+          "epoque": 7,
+          "perte": 0.0757,
+          "intention": 0.9705,
+          "theme": 0.9889,
+          "polarite": 0.9908,
+          "periode": 0.9945
+        },
+        {
+          "epoque": 8,
+          "perte": 0.0498,
+          "intention": 0.9576,
+          "theme": 0.9797,
+          "polarite": 0.9945,
+          "periode": 0.9945
+        },
+        {
+          "epoque": 9,
+          "perte": 0.0281,
+          "intention": 0.9834,
+          "theme": 0.9871,
+          "polarite": 0.9963,
+          "periode": 0.9926
+        },
+        {
+          "epoque": 10,
+          "perte": 0.0176,
+          "intention": 0.9834,
+          "theme": 0.9889,
+          "polarite": 0.9982,
+          "periode": 0.9982
+        },
+        {
+          "epoque": 11,
+          "perte": 0.0113,
+          "intention": 0.9815,
+          "theme": 0.9871,
+          "polarite": 0.9982,
+          "periode": 0.9963
+        },
+        {
+          "epoque": 12,
+          "perte": 0.0108,
+          "intention": 0.9815,
+          "theme": 0.9889,
+          "polarite": 0.9982,
+          "periode": 0.9982
+        }
+      ]
+    }
+  ],
+  "evaluation": {
+    "gabarits_inedits": {
+      "nb": 1386,
+      "exactitude": {
+        "intention": 0.491,
+        "theme": 0.957,
+        "polarite": 0.992,
+        "periode": 0.994
+      },
+      "traitees_maison": 0.692,
+      "justesse_quand_sur": 0.616,
+      "intention_effective": 0.488,
+      "reponse_juste_quand_sur": 0.613,
+      "hors_cadre_vers_gemini": 0.626,
+      "erreurs": [
+        {
+          "question": "a plus",
+          "attendu": "salutation",
+          "compris": "probleme",
+          "confiance": 0.562
+        },
+        {
+          "question": "question : quel est l'âge moeyn de mes clients",
+          "attendu": "autre",
+          "compris": "humeur",
+          "confiance": 0.538
+        },
+        {
+          "question": "Comment ameliorer le comptoir a emporter ?",
+          "attendu": "actions",
+          "compris": "theme",
+          "confiance": 0.749
+        },
+        {
+          "question": "Quels compliments la semaine précédente ?",
+          "attendu": "points_forts",
+          "compris": "probleme",
+          "confiance": 0.668
+        },
+        {
+          "question": "Dis quels sont les points négatifs la semaine d'avant ?",
+          "attendu": "probleme",
+          "compris": "chiffres",
+          "confiance": 0.581
+        },
+        {
+          "question": "Y a-t-il des reviews mal classés ?",
+          "attendu": "a_verifier",
+          "compris": "theme",
+          "confiance": 0.985
+        },
+        {
+          "question": "répartition des humeurs en ce moment ?",
+          "attendu": "humeur",
+          "compris": "resume",
+          "confiance": 0.675
+        },
+        {
+          "question": "watchy, qu'est-ce qui enerve les visiteurs cette semaine ?",
+          "attendu": "probleme",
+          "compris": "points_forts",
+          "confiance": 0.942
+        },
+        {
+          "question": "Les KPI",
+          "attendu": "chiffres",
+          "compris": "autre",
+          "confiance": 0.96
+        },
+        {
+          "question": "Mon point noir sur la semaine ?",
+          "attendu": "probleme",
+          "compris": "resume",
+          "confiance": 0.711
+        },
+        {
+          "question": "répartition des humeurs la semaine dernière ?",
+          "attendu": "humeur",
+          "compris": "resume",
+          "confiance": 0.678
+        },
+        {
+          "question": "Les éloges cette semaine ?",
+          "attendu": "points_forts",
+          "compris": "chiffres",
+          "confiance": 0.56
+        },
+        {
+          "question": "Au fait, qu'est-ce qui énerve les clints cette semaine svp",
+          "attendu": "probleme",
+          "compris": "points_forts",
+          "confiance": 0.942
+        },
+        {
+          "question": "Où est-ce que ça pêche svp",
+          "attendu": "probleme",
+          "compris": "comparaison",
+          "confiance": 0.406
+        },
+        {
+          "question": "Comment vont mes évaluations sur la semaine",
+          "attendu": "resume",
+          "compris": "autre",
+          "confiance": 0.343
+        }
+      ]
+    },
+    "questions_reelles": {
+      "nb": 63,
+      "exactitude": {
+        "intention": 0.778,
+        "theme": 0.952,
+        "polarite": 0.984,
+        "periode": 0.968
+      },
+      "traitees_maison": 0.818,
+      "justesse_quand_sur": 0.889,
+      "intention_effective": 0.778,
+      "reponse_juste_quand_sur": 0.889,
+      "hors_cadre_vers_gemini": 1.0,
+      "erreurs": [
+        {
+          "question": "j'ai pas eu le temps de lire mes avis, tu me fais un topo ?",
+          "attendu": "resume",
+          "compris": "actions",
+          "confiance": 0.541
+        },
+        {
+          "question": "raconte moi ce qui s'est dit sur nous",
+          "attendu": "resume",
+          "compris": "probleme",
+          "confiance": 0.622
+        },
+        {
+          "question": "pourquoi autant de mauvaises notes la semaine passée ?",
+          "attendu": "probleme",
+          "compris": "chiffres",
+          "confiance": 0.541
+        },
+        {
+          "question": "nos atouts selon les clients",
+          "attendu": "points_forts",
+          "compris": "resume",
+          "confiance": 0.272
+        },
+        {
+          "question": "de quoi je peux me vanter ?",
+          "attendu": "points_forts",
+          "compris": "aide",
+          "confiance": 0.507
+        },
+        {
+          "question": "les falafels sont bons selon les clients ?",
+          "attendu": "theme",
+          "compris": "humeur",
+          "confiance": 0.928
+        },
+        {
+          "question": "les portions sont jugées comment ?",
+          "attendu": "theme",
+          "compris": "humeur",
+          "confiance": 0.761
+        },
+        {
+          "question": "ça monte ou ça descend ?",
+          "attendu": "comparaison",
+          "compris": "theme",
+          "confiance": 0.681
+        },
+        {
+          "question": "on est meilleurs qu'il y a une semaine ?",
+          "attendu": "comparaison",
+          "compris": "resume",
+          "confiance": 0.309
+        },
+        {
+          "question": "t'es pas sûr de quels avis ?",
+          "attendu": "a_verifier",
+          "compris": "aide",
+          "confiance": 0.296
+        },
+        {
+          "question": "y a des avis que t'as peut-être mal compris ?",
+          "attendu": "a_verifier",
+          "compris": "theme",
+          "confiance": 0.525
+        },
+        {
+          "question": "des avis qui parlent du prix ?",
+          "attendu": "exemples",
+          "compris": "theme",
+          "confiance": 0.984
+        },
+        {
+          "question": "comment je te pose une question ?",
+          "attendu": "aide",
+          "compris": "actions",
+          "confiance": 0.395
+        },
+        {
+          "question": "tu connais un bon comptable ?",
+          "attendu": "autre",
+          "compris": "resume",
+          "confiance": 0.407
+        }
+      ]
+    }
+  }
+}

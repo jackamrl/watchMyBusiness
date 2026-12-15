@@ -14,7 +14,12 @@ deploiement.log
 
 # NLP maison : données et modèles (volumineux, régénérables)
 data/
-modeles/
+modeles/*
+# … sauf les deux modèles dont la démo a besoin (partagés avec le binôme)
+!modeles/fallafel/
+modeles/fallafel/*
+!modeles/fallafel/nlp-S-duo/
+!modeles/watchy/
 
 # Secrets
 .env
