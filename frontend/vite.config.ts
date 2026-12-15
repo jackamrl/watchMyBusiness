@@ -21,9 +21,8 @@ export default defineConfig(() => {
         },
       },
     },
-    build: {
-      outDir: '../app/watchmybusiness/static',
-      emptyOutDir: true,
-    },
+    // Sortie dans dist/ : ne jamais viser app/watchmybusiness/static, que `emptyOutDir`
+    // viderait de la page servie en production.
+    build: { outDir: 'dist' },
   };
 });

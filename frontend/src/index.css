@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Thème sombre par le bouton (classe .dark), jamais par le réglage du système. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;

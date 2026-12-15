@@ -378,7 +378,8 @@ def executer(config: Config, date_fin: str | None = None, envoyer: bool = True) 
         if envoyer and etab.get("email_manager"):
             rapport["statut_email"] = courriel.envoyer_rapport(config, etab, rapport)
 
-        entrepot.fusionner(config, "rapports_hebdo", [rapport], ("etablissement_id", "semaine_id"))
+        entrepot.fusionner(config, "rapports_hebdo", [rapport],
+                           ("etablissement_id", "semaine_id", "version_prompt"))
         journal.info(
             "%s %s : %s avis, tendance %s, e-mail %s",
             etab["nom"],

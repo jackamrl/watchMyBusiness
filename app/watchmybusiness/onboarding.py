@@ -15,6 +15,8 @@ from .config import Config
 journal = logging.getLogger(__name__)
 
 METIERS = ("restaurant", "commerce", "hotel", "autre")
+# Le site est public et chaque création déclenche une collecte Apify payante.
+MAX_ETABLISSEMENTS = int(os.environ.get("MAX_ETABLISSEMENTS", "8"))
 
 
 def slugify(nom: str) -> str:
@@ -75,6 +77,11 @@ def creer(
     if existants:
         raise ValueError(f"établissement déjà connu : {existants[0]['nom']}")
 
+    actifs = entrepot.requete(
+        config, f"SELECT COUNT(*) AS nb FROM {config.table('etablissements')} WHERE actif")
+    if actifs[0]["nb"] >= MAX_ETABLISSEMENTS:
+        raise ValueError(f"limite de {MAX_ETABLISSEMENTS} établissements atteinte")
+
     ligne = {
         "etablissement_id": etab_id,
         "nom": nom,
@@ -90,18 +97,8 @@ def creer(
     jobs = []
     if collecter:
         job_c = os.environ.get("JOB_COLLECTE", "wmb-collecte")
-        job_a = os.environ.get("JOB_ANALYSE", "wmb-analyse")
         jobs_run.lancer(config, job_c, {"ETABLISSEMENT_ID": etab_id})
-        jobs.append(job_c)
-        # L'analyse prendra les nouveaux avis dès qu'ils seront dans avis_bruts.
-        # On la lance juste après : si la collecte n'a pas fini, le job no-op puis
-        # le workflow quotidien rattrapera. Pour un enchaînement strict, préférer
-        # un Workflow ; ici on reste simple.
-        try:
-            jobs_run.lancer(config, job_a, {"ETABLISSEMENT_ID": etab_id})
-            jobs.append(job_a)
-        except Exception as e:  # la fiche est créée ; la collecte seule suffit
-            journal.warning("analyse non lancée : %s", e)
+        jobs.append(job_c)  # le job enchaîne collecte, analyse et rapports
 
     return {
         "etablissement_id": etab_id,
@@ -112,8 +109,8 @@ def creer(
         "collecte_lancee": collecter,
         "jobs": jobs,
         "message": (
-            "Établissement créé. Collecte Apify lancée : les avis apparaîtront "
-            "dans quelques minutes, puis l'analyse suivra."
+            "Établissement créé. Collecte et analyse en cours : le tableau se remplira "
+            "tout seul dans quelques minutes."
             if collecter else "Établissement créé (sans collecte)."
         ),
     }

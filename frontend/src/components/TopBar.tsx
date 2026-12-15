@@ -1,11 +1,11 @@
 import React from 'react';
-import { Sun, Moon, LogOut, Radio, RefreshCw } from 'lucide-react';
+import { Sun, Moon, LogOut, Radio } from 'lucide-react';
 import { WatchyEyeLogo } from './WatchyEyeLogo';
 import { CategorySelector } from './CategorySelector';
 import { BusinessSelector } from './BusinessSelector';
-import { WeekSelector, WeekOption } from './WeekSelector';
+import { WeekSelector } from './WeekSelector';
 import { CategoryId } from '../types';
-import { MoteurAnalyse } from '../services/api';
+import { MoteurAnalyse, Semaine } from '../data/donnees';
 
 interface TopBarProps {
   selectedCategory: CategoryId;
@@ -14,16 +14,15 @@ interface TopBarProps {
   onSelectBusiness: (id: string) => void;
   selectedWeekId: string;
   onSelectWeek: (id: string) => void;
-  weeks: WeekOption[];
-  reviewCount: number;
+  weeks: Semaine[];
+  onAddBusiness?: () => void;
   lastCollectTime: string;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
   userEmail: string;
   onLogout: () => void;
-  onManualTriggerCollect?: () => void;
-  moteur: MoteurAnalyse;
-  onSelectMoteur: (moteur: MoteurAnalyse) => void;
+  moteur?: MoteurAnalyse;
+  onSelectMoteur?: (moteur: MoteurAnalyse) => void; // cloud : Notre modèle / Gemini
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -34,13 +33,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   selectedWeekId,
   onSelectWeek,
   weeks,
-  reviewCount,
+  onAddBusiness,
   lastCollectTime,
   isDarkMode,
   onToggleDarkMode,
   userEmail,
   onLogout,
-  onManualTriggerCollect,
   moteur,
   onSelectMoteur,
 }) => {
@@ -78,17 +76,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {lastCollectTime}
               </span>
 
-              {onManualTriggerCollect && (
-                <button
-                  type="button"
-                  onClick={onManualTriggerCollect}
-                  title="Simuler une collecte d'avis immédiate"
-                  className="ml-1 p-0.5 hover:text-emerald-950 dark:hover:text-emerald-100 hover:rotate-180 transition-transform duration-300 cursor-pointer"
-                  aria-label="Collecte manuelle"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
             {/* Dark Mode Toggle */}
@@ -135,44 +122,41 @@ export const TopBar: React.FC<TopBarProps> = ({
               currentCategoryId={selectedCategory}
               selectedBusinessId={selectedBusinessId}
               onSelectBusiness={onSelectBusiness}
+              onAddBusiness={onAddBusiness}
             />
           </div>
 
           <div className="flex items-center gap-2 ml-auto flex-wrap justify-end">
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5">
-              <button
-                type="button"
-                onClick={() => onSelectMoteur('maison')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
-                  moteur === 'maison'
-                    ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-                title="Analyses de notre modèle NLP (Transformer from scratch)"
-              >
-                Notre modèle
-              </button>
-              <button
-                type="button"
-                onClick={() => onSelectMoteur('gemini')}
-                className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
-                  moteur === 'gemini'
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-                title="Analyses Gemini (référence)"
-              >
-                Gemini
-              </button>
-            </div>
+            {onSelectMoteur && (
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-0.5" role="group" aria-label="Moteur d'analyse">
+                {([
+                  ['maison', 'Notre modèle', 'bg-emerald-600', 'Analyses de notre modèle NLP (Transformer from scratch)'],
+                  ['gemini', 'Gemini', 'bg-amber-500', 'Analyses Gemini (référence)'],
+                ] as const).map(([id, libelle, fond, aide]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onSelectMoteur(id)}
+                    aria-pressed={moteur === id}
+                    title={aide}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition cursor-pointer ${
+                      moteur === id
+                        ? `${fond} text-white shadow-xs`
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {libelle}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               Période :
             </span>
             <WeekSelector
+              weeks={weeks}
               currentWeekId={selectedWeekId}
               onSelectWeek={onSelectWeek}
-              weeks={weeks}
-              reviewCount={reviewCount}
             />
           </div>
         </div>

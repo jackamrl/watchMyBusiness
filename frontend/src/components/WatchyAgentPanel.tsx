@@ -18,6 +18,7 @@ import { Review, WeeklyReport, WatchyMessage } from '../types';
 import { apiService } from '../services/api';
 
 interface WatchyAgentPanelProps {
+  businessId: string;
   businessName: string;
   categoryLabel: string;
   currentWeekLabel: string;
@@ -30,7 +31,34 @@ interface WatchyAgentPanelProps {
   onCitationClick: (clientId: string) => void;
 }
 
+const INTENTIONS: Record<string, string> = {
+  resume: 'résumé', probleme: 'problème n°1', points_forts: 'points forts', theme: 'thème',
+  comparaison: 'comparaison', a_verifier: 'avis à vérifier', actions: 'actions',
+  humeur: 'humeur', chiffres: 'chiffres', exemples: 'exemples', salutation: 'salutation',
+  aide: 'aide', autre: 'hors cadre',
+};
+
+/** Qui a répondu : transparence sur notre modèle et le secours Gemini. */
+const MoteurBadge: React.FC<{ msg: WatchyMessage }> = ({ msg }) => {
+  if (!msg.moteur) return null;
+  const c = msg.comprehension;
+  const compris = c ? `${INTENTIONS[c.intention] ?? c.intention} · ${Math.round(c.confiance * 100)} %` : '';
+  const styles: Record<string, [string, string]> = {
+    maison: ['bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200', `Notre modèle · ${compris}`],
+    gemini: ['bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200', `Secours Gemini · notre modèle : ${compris}`],
+    repli: ['bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200', `Sans secours Gemini · notre modèle : ${compris}`],
+    regles: ['bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200', 'Règles locales (API arrêtée)'],
+  };
+  const [cls, label] = styles[msg.moteur];
+  return (
+    <span className={`inline-block mt-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}`}>
+      {label}
+    </span>
+  );
+};
+
 export const WatchyAgentPanel: React.FC<WatchyAgentPanelProps> = ({
+  businessId,
   businessName,
   categoryLabel,
   currentWeekLabel,
@@ -114,6 +142,7 @@ export const WatchyAgentPanel: React.FC<WatchyAgentPanelProps> = ({
 
     try {
       const res = await apiService.chatWithWatchy(prompt, {
+        businessId,
         businessName,
         category: categoryLabel,
         weekLabel: currentWeekLabel,
@@ -128,6 +157,8 @@ export const WatchyAgentPanel: React.FC<WatchyAgentPanelProps> = ({
         timestamp: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
         citations: res.citations,
         recommendedActions: res.recommendedActions,
+        moteur: res.moteur,
+        comprehension: res.comprehension,
       };
 
       setMessages((prev) => [...prev, watchyMsg]);
@@ -372,6 +403,7 @@ export const WatchyAgentPanel: React.FC<WatchyAgentPanelProps> = ({
                 )}
 
                 {renderMessageContent(msg.text)}
+                {!isUser && <MoteurBadge msg={msg} />}
 
                 {/* Recommended Actions Card */}
                 {msg.recommendedActions && msg.recommendedActions.length > 0 && (

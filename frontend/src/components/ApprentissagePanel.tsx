@@ -10,7 +10,7 @@ interface ApprentissagePanelProps {
   occupe: boolean;
   onReentrainer: () => void;
   onSimuler: () => void;
-  onReinitialiser: () => void;
+  onReinitialiser?: () => void; // démo locale seulement
 }
 
 const pct = (x?: number | null) => (x == null ? '—' : `${Math.round(x * 100)} %`);
@@ -92,16 +92,18 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
           {enCours ? (
             <div className="flex items-center gap-2 mt-2 text-sm font-bold text-indigo-700 dark:text-indigo-300">
               <Loader2 className="w-4 h-4 animate-spin" />
-              En cours sur {etat.en_cours!.nb_corrections} corrections…
+              En cours{etat.en_cours!.nb_corrections ? ` sur ${etat.en_cours!.nb_corrections} corrections` : ''}…
             </div>
           ) : d ? (
             <>
               <div className={`flex items-center gap-1.5 mt-1 text-sm font-extrabold ${d.accepte ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                 {d.accepte ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {d.accepte ? `${d.version} en service` : 'Version refusée'}
+                {!d.accepte ? 'Version refusée' : d.version === etat.version ? `${d.version} en service` : `${d.version} acceptée, remplacée depuis`}
               </div>
               <div className="text-[11px] text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
-                Corrections apprises : <b>{d.apprises_avant} → {d.apprises_apres}</b> / {d.nb_corrections}
+                {d.apprises_apres == null
+                  ? <>Corrections utilisées : <b>{d.nb_corrections}</b></>
+                  : <>Corrections apprises : <b>{d.apprises_avant} → {d.apprises_apres}</b> / {d.nb_corrections}</>}
                 <br />
                 Validation F1 sentiment {f1(d.validation_avant?.f1_sentiment)} → {f1(d.validation_apres?.f1_sentiment)},
                 humeur {f1(d.validation_avant?.f1_humeur)} → {f1(d.validation_apres?.f1_humeur)}
@@ -173,7 +175,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
             Simuler 10 corrections du gérant
           </button>
         )}
-        <button
+        {onReinitialiser && <button
           type="button"
           onClick={onReinitialiser}
           disabled={enCours || occupe}
@@ -181,7 +183,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
         >
           <RotateCcw className="w-3 h-3" />
           Revenir au modèle de base
-        </button>
+        </button>}
       </div>
 
       {etat.historique.length > 1 && (
@@ -189,7 +191,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
           {etat.historique.map((h) => (
             <span
               key={h.numero}
-              title={`${h.date} · ${h.nb_corrections} corrections · ${h.apprises_apres} apprises`}
+              title={`${h.date} · ${h.nb_corrections} corrections${h.apprises_apres == null ? '' : ` · ${h.apprises_apres} apprises`}`}
               className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${h.accepte ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-rose-50 text-rose-800 dark:bg-rose-950/50 dark:text-rose-300 line-through'}`}
             >
               fb{h.numero}

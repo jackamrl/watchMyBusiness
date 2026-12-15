@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Store, X } from 'lucide-react';
+import { CLOUD } from '../data/donnees';
 import { boucle, TypeRestaurant } from '../services/boucle';
 
 interface AjoutRestaurantModalProps {
@@ -9,9 +10,6 @@ interface AjoutRestaurantModalProps {
   /** true = cloud (URL Maps + Apify) ; false = démo locale (avis synthétiques). */
   modeCloud?: boolean;
 }
-
-const CLOUD =
-  (import.meta as { env?: Record<string, string> }).env?.VITE_API_MODE === 'cloud';
 
 /** Nouveau restaurant : démo synthétique, ou onboarding cloud avec collecte Apify. */
 export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({

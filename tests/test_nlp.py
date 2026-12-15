@@ -234,8 +234,15 @@ def test_job_analyse_maison_relaie_les_avis_incertains(monkeypatch):
     monkeypatch.setattr(analyse.entrepot, "fusionner",
                         lambda c, table, lignes, cles: ecrit.update(table=table, lignes=lignes))
 
+    from nlp import publier_cloud
+
+    rapports = []
+    monkeypatch.setattr(publier_cloud, "publier_semaines",
+                        lambda c, etab, v, seuil, dates: rapports.append((etab, v, dates)) or 1)
+
     assert analyse.executer(cfg) == 0
     assert versions == ["nlp-v1"]
+    assert rapports == [("e", "nlp-v1", {date(2026, 11, 2)})]
     lignes = {l["review_id"]: l for l in ecrit["lignes"]}
     assert lignes["r0"]["modele"] == "maison-nlp-v1" and lignes["r0"]["confiance"] == 0.95
     assert lignes["r1"]["modele"] == "gemini-x"  # sous le seuil → relais Gemini

@@ -6,6 +6,8 @@ interface BusinessWeatherProps {
   weekId: string;
   dates: string;
   businessName: string;
+  sources?: string;
+  analysePar?: string;
   meteo: WeatherTrend;
   meteoLibelle: string;
   variationPts: number | null;
@@ -17,6 +19,8 @@ export const BusinessWeather: React.FC<BusinessWeatherProps> = ({
   weekId,
   dates,
   businessName,
+  sources = 'Google Maps et TripAdvisor',
+  analysePar = 'notre modèle NLP',
   meteo,
   variationPts,
   tendance,
@@ -102,7 +106,7 @@ export const BusinessWeather: React.FC<BusinessWeatherProps> = ({
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-            Synthèse des {nbAvis} avis de la semaine (Google Maps et TripAdvisor), analysés par notre modèle NLP.
+            Synthèse des {nbAvis} avis de la semaine ({sources}), analysés par {analysePar}.
           </p>
         </div>
 

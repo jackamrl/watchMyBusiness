@@ -86,10 +86,10 @@ def test_boucle_corrections_et_attente(tmp_path):
 def test_boucle_jeu_d_entrainement_repete_les_corrections(tmp_path):
     replay = tmp_path / "replay.jsonl"
     replay.write_text("\n".join(json.dumps({"texte": f"avis {i}", "etiquette": {
-        "sentiment": "POSITIF"}}) for i in range(5)) + "\n")
+        "sentiment": "POSITIF"}}) for i in range(5)) + "\n", encoding="utf-8")
     b = boucle.Boucle(tmp_path / "etat", tmp_path / "base", [replay], [])
     f = b._jeu_entrainement([{"texte": "corrigé", "sentiment": "NEGATIF", "humeur": None}], 1)
-    lignes = [json.loads(l) for l in f.read_text().splitlines()]
+    lignes = [json.loads(l) for l in f.read_text(encoding="utf-8").splitlines()]
     f.unlink()
     corriges = [l for l in lignes if l["texte"] == "corrigé"]
     assert len(corriges) == boucle.REPETITIONS and len(lignes) == 5 + boucle.REPETITIONS

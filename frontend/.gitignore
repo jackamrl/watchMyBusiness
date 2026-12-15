@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+!.env.cloud
+node_modules
+.vite/

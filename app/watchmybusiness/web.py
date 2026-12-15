@@ -84,8 +84,9 @@ def _memoriser(cle: str, calculer: Callable[[], Any]) -> Any:
         if trouve and maintenant - trouve[0] < DUREE_CACHE_S:
             return trouve[1]
     valeur = calculer()
-    with _verrou:
-        _cache[cle] = (maintenant, valeur)
+    if valeur:  # une réponse vide peut se remplir d'un instant à l'autre (nouvel établissement)
+        with _verrou:
+            _cache[cle] = (maintenant, valeur)
     return valeur
 
 
@@ -151,13 +152,12 @@ def detail_rapport(cfg, etab: str, semaine_id: str, moteur: str | None = None) -
         else None
     )
 
-    est_maison = version != VERSION_GEMINI
-    table_volume = cfg.table("avis_historique") if est_maison else cfg.table("avis_bruts")
     par_jour = {
-        (l["date_avis"].isoformat() if hasattr(l["date_avis"], "isoformat") else str(l["date_avis"])): l["nb"]
+        (l["date_avis"].isoformat() if hasattr(l["date_avis"], "isoformat")
+         else str(l["date_avis"])): l["nb"]
         for l in entrepot.requete(
             cfg,
-            f"SELECT date_avis, COUNT(*) AS nb FROM {table_volume} "
+            f"SELECT date_avis, COUNT(*) AS nb FROM {cfg.table('avis_bruts')} "
             "WHERE etablissement_id = @etab AND date_avis BETWEEN @debut AND @fin GROUP BY 1",
             {"etab": etab, "debut": debut, "fin": fin},
         )
@@ -172,12 +172,9 @@ def detail_rapport(cfg, etab: str, semaine_id: str, moteur: str | None = None) -
 
     version = r.get("version_prompt") or version
     p = {"etab": etab, "version": version, "debut": debut, "fin": fin}
-    est_maison = version != VERSION_GEMINI
-    table_a = cfg.table("analyses_maison") if est_maison else cfg.table("avis_analyses")
-    table_h = cfg.table("avis_historique") if est_maison else cfg.table("avis_bruts")
-    filtre = "a.etablissement_id = @etab AND a.date_avis BETWEEN @debut AND @fin"
-    if not est_maison:
-        filtre += " AND a.version_prompt = @version"
+    table_a, table_h = cfg.table("avis_analyses"), cfg.table("avis_bruts")
+    filtre = ("a.etablissement_id = @etab AND a.date_avis BETWEEN @debut AND @fin "
+              "AND a.version_prompt = @version")
 
     citations: dict[tuple[str, str], list[dict]] = {}
     for l in entrepot.requete(
@@ -232,58 +229,33 @@ def liste_avis(cfg, etab: str, debut: date, fin: date, sentiment: str | None,
           QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY corrige_le DESC) = 1
         ) c USING (review_id)
     """
-    if version != VERSION_GEMINI:
-        lignes = entrepot.requete(
-            cfg,
-            f"""
-            SELECT h.review_id, h.date_avis, h.note, h.texte,
-                   CAST(NULL AS STRING) AS url_avis,
-                   COALESCE(c.sentiment, a.sentiment) AS sentiment,
-                   a.score, CAST(NULL AS STRING) AS resume,
-                   COALESCE(c.humeur, a.humeur) AS humeur,
-                   IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
-                   a.sentiment AS prediction_sentiment,
-                   a.humeur AS prediction_humeur,
-                   c.review_id IS NOT NULL AS corrige,
-                   ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
-            FROM {cfg.table('avis_historique')} h
-            JOIN {cfg.table('analyses_maison')} a USING (review_id)
-            {jointure_corrections}
-            WHERE h.etablissement_id = @etab AND h.date_avis BETWEEN @debut AND @fin
-              AND h.texte IS NOT NULL
-            ORDER BY h.date_avis DESC
-            LIMIT 200
-            """,
-            parametres,
-        )
-    else:
-        parametres["version"] = version
-        lignes = entrepot.requete(
-            cfg,
-            f"""
-            SELECT b.review_id, b.date_avis, b.note, b.texte, b.url_avis,
-                   COALESCE(c.sentiment, a.sentiment) AS sentiment,
-                   a.score, a.resume,
-                   COALESCE(c.humeur, a.humeur) AS humeur,
-                   IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
-                   a.sentiment AS prediction_sentiment,
-                   a.humeur AS prediction_humeur,
-                   c.review_id IS NOT NULL AS corrige,
-                   ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
-            FROM {cfg.table('avis_bruts')} b
-            LEFT JOIN (
-              SELECT * FROM {cfg.table('avis_analyses')}
-              WHERE version_prompt = @version
-              QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY analyse_le DESC) = 1
-            ) a USING (review_id)
-            {jointure_corrections}
-            WHERE b.etablissement_id = @etab AND b.date_avis BETWEEN @debut AND @fin
-              AND b.texte IS NOT NULL
-            ORDER BY b.date_avis DESC, b.publie_le DESC
-            LIMIT 200
-            """,
-            parametres,
-        )
+    parametres["version"] = version
+    lignes = entrepot.requete(
+        cfg,
+        f"""
+        SELECT b.review_id, b.date_avis, b.note, b.texte, b.url_avis,
+               COALESCE(c.sentiment, a.sentiment) AS sentiment,
+               a.score, a.resume,
+               COALESCE(c.humeur, a.humeur) AS humeur,
+               IF(c.review_id IS NOT NULL, 1.0, a.confiance) AS confiance,
+               a.sentiment AS prediction_sentiment,
+               a.humeur AS prediction_humeur,
+               c.review_id IS NOT NULL AS corrige,
+               ARRAY(SELECT AS STRUCT t.theme, t.polarite FROM UNNEST(a.themes) t) AS themes
+        FROM {cfg.table('avis_bruts')} b
+        JOIN (
+          SELECT * FROM {cfg.table('avis_analyses')}
+          WHERE version_prompt = @version
+          QUALIFY ROW_NUMBER() OVER (PARTITION BY review_id ORDER BY analyse_le DESC) = 1
+        ) a USING (review_id)
+        {jointure_corrections}
+        WHERE b.etablissement_id = @etab AND b.date_avis BETWEEN @debut AND @fin
+          AND b.texte IS NOT NULL
+        ORDER BY b.date_avis DESC, b.publie_le DESC
+        LIMIT 200
+        """,
+        parametres,
+    )
     out = []
     for ligne in lignes:
         if sentiment and ligne.get("sentiment") != sentiment:
@@ -366,7 +338,7 @@ def _invalider_cache_avis() -> None:
 
 
 def creer_application():
-    from fastapi import Body, FastAPI, HTTPException, Query
+    from fastapi import FastAPI, HTTPException, Query
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
@@ -387,7 +359,7 @@ def creer_application():
 
     @app.get("/api/etablissements")
     def route_etablissements():
-        return {"etablissements": _memoriser("etab", source.etablissements)}
+        return {"etablissements": source.etablissements()}  # sans cache : 2 instances possibles
 
     @app.get("/api/rapports")
     def route_rapports(etablissement: str, limite: int = Query(12, ge=1, le=52),
@@ -423,7 +395,7 @@ def creer_application():
         return {"nb": len(avis), "avis": avis}
 
     @app.post("/api/corrections")
-    def route_correction(corps: CorrectionIn = Body(...)):
+    def route_correction(corps: CorrectionIn):
         if cfg is None:
             raise HTTPException(501, "corrections indisponibles en mode local fichier")
         from . import boucle_cloud
@@ -462,7 +434,7 @@ def creer_application():
         return {"lance": lance, **boucle_cloud.etat_api(cfg)}
 
     @app.post("/api/etablissements")
-    def route_creer_etablissement(corps: EtablissementIn = Body(...)):
+    def route_creer_etablissement(corps: EtablissementIn):
         """Onboarding cloud : fiche BigQuery + lancement immédiat d'Apify."""
         if cfg is None:
             raise HTTPException(501, "onboarding indisponible en mode local fichier")
@@ -477,8 +449,6 @@ def creer_application():
         except RuntimeError as err:
             raise HTTPException(502, str(err)) from err
         _invalider_cache_avis()
-        with _verrou:
-            _cache.pop("etab", None)
         return resultat
 
     @app.get("/api/sante")

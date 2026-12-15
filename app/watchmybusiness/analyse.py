@@ -187,4 +187,14 @@ def executer_maison(config: Config) -> int:
             list(pool.map(relayer, incertains))
 
     entrepot.fusionner(config, "avis_analyses", lignes, ("review_id", "version_prompt"))
+
+    # Rapports des semaines touchées, calculés sans modèle externe (aucun jeton).
+    from nlp.publier_cloud import publier_semaines
+
+    touchees: dict[str, set] = {}
+    for a in avis:
+        touchees.setdefault(a["etablissement_id"], set()).add(a["date_avis"])
+    for etab, dates in touchees.items():
+        n = publier_semaines(config, etab, modele.version, modele.seuil, dates)
+        journal.info("%s : %d rapports hebdomadaires calculés", etab, n)
     return 0
