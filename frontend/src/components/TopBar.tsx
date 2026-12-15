@@ -71,10 +71,11 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={connecte ? onDeconnexion : onConnexion}
+                aria-label={connecte ? 'Se déconnecter' : 'Se connecter'}
                 className="h-9 px-3 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 flex items-center gap-2 transition-colors cursor-pointer"
               >
                 {connecte ? <LogOut className="size-4" /> : <LogIn className="size-4" />}
-                {connecte ? 'Se déconnecter' : 'Se connecter'}
+                <span className="hidden sm:inline">{connecte ? 'Se déconnecter' : 'Se connecter'}</span>
               </button>
             )}
           </div>
