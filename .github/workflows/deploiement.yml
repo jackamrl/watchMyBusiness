@@ -1,0 +1,89 @@
+name: Déploiement
+
+# À la main : onglet Actions > Déploiement > Run workflow, depuis main.
+# À chaque fusion dans main : seulement si la variable de dépôt DEPLOIEMENT_AUTO vaut « true ».
+# Ne déploie que l'image. L'infrastructure (terraform/) s'applique à la main : elle touche
+# aux droits et aux données, ce compte n'en a pas l'autorisation.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [app/**, nlp/**, frontend/**, .github/workflows/**, outils/verifier_site.sh]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  PROJET: watch-my-business-512316
+  REGION: europe-west1
+  SERVICE: wmb-web
+  IMAGE: europe-west1-docker.pkg.dev/watch-my-business-512316/watchmybusiness/pipeline:${{ github.sha }}
+
+jobs:
+  verifier:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.DEPLOIEMENT_AUTO == 'true')
+    uses: ./.github/workflows/ci.yml
+
+  deployer:
+    needs: verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://wmb-web-dvkcxrfe6q-ew.a.run.app
+    permissions:
+      contents: read
+      id-token: write # identité GitHub échangée contre un accès GCP de courte durée, sans clé
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/304030562578/locations/global/workloadIdentityPools/github/providers/depot
+          service_account: wmb-deploiement@watch-my-business-512316.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Construire et publier l'image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f app/Dockerfile -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Déployer une version candidate, sans trafic
+        id: candidat
+        run: |
+          gcloud run services update "$SERVICE" --image "$IMAGE" --no-traffic --tag candidat \
+            --region "$REGION" --project "$PROJET" --quiet
+          url=$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PROJET" \
+            --format=json | jq -er '.status.traffic[] | select(.tag == "candidat") | .url')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Vérifier la version candidate
+        env:
+          URL: ${{ steps.candidat.outputs.url }}
+        run: bash outils/verifier_site.sh "$URL"
+
+      - name: Mettre à jour les jobs
+        run: |
+          for job in collecte analyse rapport boucle; do
+            gcloud run jobs update "wmb-$job" --image "$IMAGE" \
+              --region "$REGION" --project "$PROJET" --quiet
+          done
+
+      - name: Basculer le trafic
+        run: |
+          gcloud run services update-traffic "$SERVICE" --to-latest \
+            --region "$REGION" --project "$PROJET" --quiet
+
+      - name: Retirer l'adresse de test
+        if: always() && steps.candidat.outcome != 'skipped'
+        run: |
+          gcloud run services update-traffic "$SERVICE" --remove-tags candidat \
+            --region "$REGION" --project "$PROJET" --quiet

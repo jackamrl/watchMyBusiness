@@ -71,6 +71,23 @@ Le script crée le bucket d'état Terraform, construit l'image par Cloud Build,
 applique l'infrastructure et range le jeton Apify dans Secret Manager (une seule
 fois ; `-RemplacerJetonApify` pour le changer et désactiver l'ancien).
 
+## Intégration et déploiement continus
+
+| | Quand | Quoi |
+|---|---|---|
+| **CI** (`.github/workflows/ci.yml`) | à chaque PR | lint et tests Python, types, tests et build du front, validation Terraform, construction de l'image |
+| **Déploiement** (`.github/workflows/deploiement.yml`) | à la main (Actions > Déploiement > *Run workflow*, branche `main`) | rejoue la CI, publie l'image, contrôle une version candidate **sans trafic**, puis bascule |
+
+Pour déployer à chaque fusion dans `main`, créer la variable de dépôt `DEPLOIEMENT_AUTO` = `true`
+(*Settings > Secrets and variables > Actions > Variables*).
+
+GitHub s'authentifie sans clé (`terraform/cicd.tf`) : seule la branche `main` de ce dépôt est
+acceptée, et son compte ne peut que changer l'image. L'infrastructure s'applique à la main :
+`terraform -chdir=terraform plan`, puis `apply`.
+
+**Revenir en arrière** : `gcloud run revisions list --service wmb-web --region europe-west1`, puis
+`gcloud run services update-traffic wmb-web --region europe-west1 --to-revisions REVISION=100`.
+
 ## Exploiter
 
 ```powershell
