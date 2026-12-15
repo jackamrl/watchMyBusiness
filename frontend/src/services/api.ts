@@ -61,7 +61,7 @@ function themesClasses(
       pourcentage: t.part,
       variation_pts: ecart,
       tendance: ecart === undefined ? undefined : ecart > 0.5 ? 'hausse' : ecart < -0.5 ? 'baisse' : 'stable',
-      citations: t.exemples.map((e) => e.extrait),
+      citations: t.exemples.map((e) => e.extrait.replace(/<br\s*\/?>/gi, ' ')),
     };
   });
 }

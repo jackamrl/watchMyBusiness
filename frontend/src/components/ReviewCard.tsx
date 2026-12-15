@@ -46,22 +46,22 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   const sentimentStyles = {
     POSITIVE: {
       badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800',
-      label: 'POSITIF',
+      label: 'Positif',
       indicator: 'bg-emerald-500',
     },
     NEGATIVE: {
       badge: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 border-rose-300 dark:border-rose-800',
-      label: 'NÉGATIF',
+      label: 'Négatif',
       indicator: 'bg-rose-500',
     },
     NEUTRAL: {
       badge: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700',
-      label: 'NEUTRE',
+      label: 'Neutre',
       indicator: 'bg-slate-500',
     },
     MIXED: {
       badge: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-800',
-      label: 'MITIGÉ',
+      label: 'Mitigé',
       indicator: 'bg-amber-500',
     },
   }[review.sentiment];
@@ -103,9 +103,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
   return (
     <article
       id={`review-${review.client_id}`}
-      className={`relative p-4 rounded-2xl bg-white dark:bg-slate-900 border transition-all duration-300 ${
+      className={`relative p-4 rounded-2xl bg-white dark:bg-slate-900 border transition duration-300 ${
         isHighlighted
-          ? 'ring-2 ring-emerald-500 border-emerald-400 dark:border-emerald-600 shadow-lg bg-emerald-50/20'
+          ? 'ring-2 ring-marque-500 border-marque-400 dark:border-marque-500 shadow-md'
           : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-xs'
       } ${review.isNew ? 'animate-in slide-in-from-top-4 duration-500' : ''}`}
     >
@@ -113,8 +113,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           {/* Anonymized Client ID */}
-          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs font-bold">
-            <UserCheck className="w-3 h-3 text-slate-400" />
+          <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs font-semibold">
+            <UserCheck className="w-3 h-3 text-slate-500" />
             <span>{review.client_id}</span>
           </div>
 
@@ -135,7 +135,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           <span className="text-slate-300 dark:text-slate-700">•</span>
           <time className="text-xs text-slate-600 dark:text-slate-400">{formattedDate}</time>
           {review.source && (
-            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">{review.source}</span>
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{review.source}</span>
           )}
         </div>
 
@@ -145,7 +145,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
               title={review.prediction_modele
                 ? `Le modèle avait prédit : ${review.prediction_modele.sentiment} · ${review.prediction_modele.humeur ?? '—'}`
                 : 'Corrigé par le gérant'}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+              className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-marque-100 text-marque-800 dark:bg-marque-950 dark:text-marque-300"
             >
               <Check className="w-3 h-3" />
               Corrigé
@@ -155,7 +155,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           {review.a_verifier && (
             <span
               title="Confiance du modèle sous son seuil : à relire"
-              className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300"
+              className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-marque-100 text-marque-800 dark:bg-marque-950 dark:text-marque-300"
             >
               À vérifier
             </span>
@@ -163,7 +163,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 
           {/* New Badge */}
           {review.isNew && (
-            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500 text-white animate-pulse">
+            <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white animate-pulse">
               <Sparkles className="w-3 h-3" />
               Nouveau
             </span>
@@ -171,7 +171,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 
           {/* Sentiment Badge with Confidence Score */}
           <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border flex items-center gap-1.5 ${sentimentStyles.badge}`}
+            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${sentimentStyles.badge}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${sentimentStyles.indicator}`} />
             {sentimentStyles.label}{review.corrige ? '' : ` · ${Math.round(review.score * 100)}%`}
@@ -180,7 +180,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       </div>
 
       {/* Review Text with Search Highlight */}
-      <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 mt-2.5 leading-relaxed font-normal">
+      <p className="max-w-[75ch] whitespace-pre-line text-sm text-slate-800 dark:text-slate-200 mt-3 leading-relaxed">
         {renderHighlightedText(review.texte, highlightSearchTerm)}
       </p>
 
@@ -189,12 +189,12 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
         {/* Business themes only (no stop words) */}
         <div className="flex flex-wrap items-center gap-1.5">
           {review.humeur && HUMEURS[review.humeur] && (
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 mr-1">
-              {HUMEURS[review.humeur].emoji} {HUMEURS[review.humeur].libelle}
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 mr-1">
+              {HUMEURS[review.humeur].libelle}
             </span>
           )}
           {review.themes.length > 0 && (
-            <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 mr-1">
+            <span className="text-[11px] uppercase font-semibold text-slate-500 dark:text-slate-500 mr-1">
               Thèmes :
             </span>
           )}
@@ -206,9 +206,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             return (
               <span
                 key={theme}
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-all ${
+                className={`text-xs font-semibold px-2 py-0.5 rounded-md border transition ${
                   isThemeMatched
-                    ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 font-bold'
+                    ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 font-semibold'
                     : polarite === 'negatif'
                     ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200/70 dark:border-rose-800/60'
                     : polarite === 'positif'
@@ -229,7 +229,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             type="button"
             onClick={() => setEnCorrection(true)}
             title="Le modèle s'est trompé ? Corrigez-le : il réapprendra."
-            className="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
           >
             <PencilLine className="w-3.5 h-3.5" />
             {review.corrige ? 'Modifier' : 'Corriger'}
@@ -240,9 +240,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
           <button
             type="button"
             onClick={() => onRespondWithWatchy(review)}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 border border-indigo-200/80 dark:border-indigo-800/80 transition cursor-pointer shadow-xs ml-auto"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold text-marque-700 dark:text-marque-300 bg-marque-50 dark:bg-marque-950/60 hover:bg-marque-100 dark:hover:bg-marque-900/80 border border-marque-200/80 dark:border-marque-800/80 transition cursor-pointer shadow-xs ml-auto"
           >
-            <MessageSquarePlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <MessageSquarePlus className="w-3.5 h-3.5 text-marque-600 dark:text-marque-400" />
             <span>Répondre avec Watchy</span>
           </button>
         )}
@@ -250,8 +250,8 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
       </div>
 
       {enCorrection && (
-        <div className="mt-3 p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 space-y-2">
-          <div className="text-[11px] font-bold text-indigo-900 dark:text-indigo-200">
+        <div className="mt-3 p-3 rounded-xl bg-marque-50/70 dark:bg-marque-950/40 border border-marque-200/70 dark:border-marque-800/60 space-y-2">
+          <div className="text-xs font-semibold text-marque-900 dark:text-marque-200">
             Votre lecture de l'avis (le modèle réapprendra à partir de vos corrections)
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -260,9 +260,9 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 key={s}
                 type="button"
                 onClick={() => setSentimentCorrige(s)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
                   sentimentCorrige === s
-                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    ? 'bg-marque-600 text-white border-marque-600'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
               >
@@ -278,11 +278,11 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
                 onClick={() => setHumeurCorrigee(h)}
                 className={`px-2 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
                   humeurCorrigee === h
-                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    ? 'bg-marque-600 text-white border-marque-600'
                     : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                 }`}
               >
-                {HUMEURS[h].emoji} {HUMEURS[h].libelle}
+                {HUMEURS[h].libelle}
               </button>
             ))}
           </div>
@@ -291,7 +291,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
               type="button"
               onClick={enregistrer}
               disabled={envoi}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold text-white bg-marque-600 hover:bg-marque-700 disabled:opacity-60 cursor-pointer"
             >
               {envoi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
               Enregistrer la correction

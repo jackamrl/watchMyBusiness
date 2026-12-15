@@ -3,57 +3,95 @@
 /* Thème sombre par le bouton (classe .dark), jamais par le réglage du système. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Identité : un violet sombre pour la marque et l'action. Le vert, le rouge et l'ambre
+ * sont réservés au sens (positif, négatif, mitigé). Les gris tirent vers le violet. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-titre: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-marque-50: #f7f4fb;
+  --color-marque-100: #ede6f6;
+  --color-marque-200: #dccdec;
+  --color-marque-300: #c1a6dc;
+  --color-marque-400: #a07bc7;
+  --color-marque-500: #8256ae;
+  --color-marque-600: #683c93;
+  --color-marque-700: #522b78;
+  --color-marque-800: #3f2060;
+  --color-marque-900: #2e1649;
+  --color-marque-950: #1c0b30;
+
+  --color-slate-50: #faf9fb;
+  --color-slate-100: #f3f1f5;
+  --color-slate-200: #e6e2ea;
+  --color-slate-300: #d0cad7;
+  --color-slate-400: #a099aa;
+  --color-slate-500: #756d80;
+  --color-slate-600: #574f63;
+  --color-slate-700: #423b4d;
+  --color-slate-800: #2b2534;
+  --color-slate-900: #1c1724;
+  --color-slate-950: #120e18;
+
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.875rem;
+}
+
 @layer base {
   html {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    scroll-behavior: smooth;
+    font-family: var(--font-sans);
   }
 
   body {
-    background-color: #fbf9f5;
-    color: #0f172a;
-    min-height: 100vh;
+    background-color: var(--color-slate-50);
+    color: var(--color-slate-900);
+    min-height: 100dvh;
+    font-variant-numeric: tabular-nums;
   }
 
   html.dark body {
-    background-color: #0b1120;
-    color: #f8fafc;
+    background-color: var(--color-slate-950);
+    color: var(--color-slate-50);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-titre);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-marque-500);
+    outline-offset: 2px;
+  }
+
+  header :focus-visible {
+    outline-color: var(--color-marque-200);
   }
 }
 
-/* Custom smooth scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+html.dark * {
+  scrollbar-color: var(--color-slate-700) transparent;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-html.dark ::-webkit-scrollbar-thumb {
-  background: #334155;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Animation utilities */
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 20s linear infinite;
 }

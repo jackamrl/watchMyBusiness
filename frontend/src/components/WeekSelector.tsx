@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Semaine } from '../data/donnees';
 
 interface WeekSelectorProps {
@@ -7,6 +7,13 @@ interface WeekSelectorProps {
   currentWeekId: string;
   onSelectWeek: (weekId: string) => void;
 }
+
+/** « Du 7 décembre au 13 décembre » → « 7 déc. au 13 déc. », pour tenir dans la barre. */
+const abreger = (dates: string) =>
+  dates
+    .replace(/^Du /, '')
+    .replace(/janvier|février|juillet|septembre|octobre|novembre|décembre/g, (m) =>
+      ({ janvier: 'janv.', février: 'févr.', juillet: 'juil.' })[m] ?? (m === 'décembre' ? 'déc.' : `${m.slice(0, m === 'septembre' ? 4 : 3)}.`));
 
 export const WeekSelector: React.FC<WeekSelectorProps> = ({
   weeks: WEEKS_LIST,
@@ -33,43 +40,24 @@ export const WeekSelector: React.FC<WeekSelectorProps> = ({
   };
 
   return (
-    <div className="flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-xs">
-      <button
-        type="button"
-        onClick={handlePrev}
-        disabled={!hasPrev}
-        aria-label="Semaine précédente"
-        title="Semaine précédente"
-        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
-      >
-        <ChevronLeft className="w-4 h-4" />
+    <div className="flex items-center bg-white/10 rounded-xl p-1 min-w-0 max-w-full">
+      <button type="button" onClick={handlePrev} disabled={!hasPrev} aria-label="Semaine précédente" title="Semaine précédente" className="size-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer">
+        <ChevronLeft className="size-4" />
       </button>
-
-      <label className="flex items-center gap-2 pl-2 pr-1 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 focus-within:ring-2 focus-within:ring-emerald-500">
-        <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-        <select
-          value={currentWeek.id}
-          onChange={(e) => onSelectWeek(e.target.value)}
-          aria-label="Choisir une semaine"
-          className="max-w-[320px] py-1.5 bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
-        >
-          {WEEKS_LIST.map((w) => (
-            <option key={w.id} value={w.id} className="text-slate-900 bg-white dark:text-white dark:bg-slate-800">
-              {w.id} · {w.dates} · {w.nbAvis} avis
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <button
-        type="button"
-        onClick={handleNext}
-        disabled={!hasNext}
-        aria-label="Semaine suivante"
-        title="Semaine suivante"
-        className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+      <select
+        value={currentWeek.id}
+        onChange={(e) => onSelectWeek(e.target.value)}
+        aria-label="Choisir une semaine"
+        className="h-8 min-w-0 flex-1 sm:max-w-[285px] px-1.5 truncate rounded-lg bg-transparent text-sm font-semibold text-white hover:bg-white/10 cursor-pointer"
       >
-        <ChevronRight className="w-4 h-4" />
+        {WEEKS_LIST.map((w) => (
+          <option key={w.id} value={w.id} className="text-slate-900 bg-white">
+            {w.id} · {abreger(w.dates)} · {w.nbAvis} avis
+          </option>
+        ))}
+      </select>
+      <button type="button" onClick={handleNext} disabled={!hasNext} aria-label="Semaine suivante" title="Semaine suivante" className="size-8 flex items-center justify-center rounded-lg text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer">
+        <ChevronRight className="size-4" />
       </button>
     </div>
   );

@@ -81,24 +81,24 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
       <form
         onSubmit={valider}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4"
+        className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4"
       >
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-2">
-            <Store className="w-5 h-5 text-emerald-600" />
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            <Store className="w-5 h-5 text-marque-700" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
               {modeCloud ? 'Ajouter un établissement' : 'Ajouter un restaurant'}
             </h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" className="text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Fermer" className="text-slate-500 hover:text-slate-700 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {modeCloud ? (
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Fiche créée dans BigQuery, puis collecte Apify immédiate sur l&apos;URL Google Maps.
-            Les avis apparaissent en quelques minutes, puis l&apos;analyse suit.
+            Ses 100 derniers avis Google sont récupérés puis analysés par notre modèle. Le tableau se
+            remplit tout seul en 2 à 3 minutes, et le gérant reçoit son premier rapport par e-mail.
           </p>
         ) : (
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -108,7 +108,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
         )}
 
         {!modeCloud && (
-          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
             Type de restaurant
             <select
               value={type}
@@ -123,7 +123,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
           </label>
         )}
 
-        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
           Nom
           <input
             value={nom}
@@ -134,7 +134,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
             className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-normal"
           />
           {!modeCloud && detecte && (
-            <span className="block mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="block mt-1 text-xs font-semibold text-marque-700 dark:text-marque-400">
               Type détecté : {detecte}
             </span>
           )}
@@ -142,7 +142,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
 
         {modeCloud ? (
           <>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               URL Google Maps
               <input
                 value={urlMaps}
@@ -151,11 +151,11 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
                 required
                 className="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm font-normal"
               />
-              <span className="block mt-1 text-[11px] font-normal text-slate-500">
+              <span className="block mt-1 text-xs font-normal text-slate-500">
                 Préférez l&apos;URL longue (avec !1s0x…). Les liens goo.gl sont résolus si possible.
               </span>
             </label>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               E-mail du gérant (optionnel)
               <input
                 type="email"
@@ -166,7 +166,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
             </label>
           </>
         ) : (
-          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
             Ville
             <input
               value={ville}
@@ -182,7 +182,7 @@ export const AjoutRestaurantModal: React.FC<AjoutRestaurantModalProps> = ({
         <button
           type="submit"
           disabled={enCours}
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-semibold text-white bg-marque-700 hover:bg-marque-700 disabled:opacity-60 cursor-pointer"
         >
           {enCours && <Loader2 className="w-4 h-4 animate-spin" />}
           {enCours
