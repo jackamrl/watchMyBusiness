@@ -84,9 +84,10 @@ export const apiService = {
   },
 
   async getRapportDetail(etab: string, semaine_id: string): Promise<WeeklyReport> {
-    // La semaine précédente aussi : ses thèmes servent à calculer les variations.
+    // La semaine précédente aussi : ses thèmes servent à calculer les variations ;
+    // et la plus récente, pour la date du « dernier avis ».
     const avant = rapportPrecedent(donneesDe(etab).rapports, semaine_id);
-    await Promise.all([semaine_id, avant?.semaine_id].map((id) => id && completerSemaine(etab, id)));
+    await Promise.all([semaine_id, avant?.semaine_id, donneesDe(etab).semaines[0]?.id].map((id) => id && completerSemaine(etab, id)));
     const { rapports, semaines, avis: tous } = donneesDe(etab);
     const r = rapports.find((x) => x.semaine_id === semaine_id) || rapports[0];
     const precedent = rapportPrecedent(rapports, r.semaine_id);

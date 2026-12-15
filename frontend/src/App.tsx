@@ -33,6 +33,7 @@ import {
   SentimentBrut,
   chargerDepuisApi,
   jeu,
+  semaineParDefaut,
 } from './data/donnees';
 import { apiService } from './services/api';
 import { boucle, EtatBoucle } from './services/boucle';
@@ -58,7 +59,7 @@ export default function App() {
   // Navigation & selection state
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('restaurants');
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>('as-du-fallafel');
-  const [selectedWeekId, setSelectedWeekId] = useState<string>(jeu('as-du-fallafel')?.semaines[0]?.id ?? '');
+  const [selectedWeekId, setSelectedWeekId] = useState<string>(semaineParDefaut('as-du-fallafel') ?? '');
 
   // Données vivantes (API locale) et boucle d'apprentissage
   const [dataVersion, setDataVersion] = useState(0);
@@ -69,6 +70,7 @@ export default function App() {
   const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [annonce, setAnnonce] = useState<{ texte: string; ton: 'ok' | 'info' | 'alerte' } | null>(null);
   const dernierNumero = useRef<number | null>(null);
+  const dejaCharge = useRef(false);
   const [onlyToVerify, setOnlyToVerify] = useState<boolean>(false);
 
   // Active filters and UI state
@@ -112,7 +114,13 @@ export default function App() {
 
   // Au démarrage et au changement de moteur : données de l'API (sinon le fichier embarqué)
   useEffect(() => {
-    rafraichir();
+    rafraichir().then((ok) => {
+      // La semaine de départ venait du fichier embarqué : on prend celle des vraies données.
+      if (ok && !dejaCharge.current) {
+        dejaCharge.current = true;
+        setSelectedWeekId((w) => semaineParDefaut('as-du-fallafel') ?? w);
+      }
+    });
   }, [rafraichir]);
 
   // Boucle : on suit l'état du modèle ; une nouvelle version → le tableau se rafraîchit
@@ -165,7 +173,7 @@ export default function App() {
     if (selectedBusinessId === 'all') return;
     const liste = jeu(selectedBusinessId)?.semaines ?? [];
     if (liste.length && !liste.some((w) => w.id === selectedWeekId)) {
-      setSelectedWeekId(liste[0].id);
+      setSelectedWeekId(semaineParDefaut(selectedBusinessId)!);
     }
   }, [selectedBusinessId, selectedWeekId, dataVersion]);
 
@@ -340,7 +348,7 @@ export default function App() {
           await rafraichir();
           setSelectedBusinessId(id);
           setActiveThemeFilter(null);
-          const derniere = jeu(id)?.semaines[0]?.id;
+          const derniere = semaineParDefaut(id);
           if (derniere) setSelectedWeekId(derniere);
           setAnnonce({
             ton: 'info',
@@ -359,7 +367,7 @@ export default function App() {
         onSelectBusiness={(id) => {
           setSelectedBusinessId(id);
           setActiveThemeFilter(null);
-          const derniere = jeu(id)?.semaines[0]?.id;
+          const derniere = semaineParDefaut(id);
           if (derniere) setSelectedWeekId(derniere); // chaque restaurant s'ouvre sur sa dernière semaine
         }}
         selectedWeekId={selectedWeekId}

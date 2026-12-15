@@ -262,6 +262,13 @@ export function jeu(etablissementId: string): JeuEtablissement | undefined {
   return JEUX[etablissementId];
 }
 
+/** Semaine affichée à l'ouverture : la dernière complète, comme le rapport du lundi. */
+export function semaineParDefaut(etablissementId: string): string | undefined {
+  const j = JEUX[etablissementId];
+  const aujourdhui = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-JJ, heure locale
+  return (j?.rapports.find((r) => r.periode_fin < aujourdhui) ?? j?.rapports[0])?.semaine_id;
+}
+
 /* ---------------------------------------------------------------------- */
 /* Mode cloud : BigQuery via Cloud Run                                     */
 /* ---------------------------------------------------------------------- */
