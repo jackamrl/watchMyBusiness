@@ -1,6 +1,6 @@
 # Tableau de bord public : même image que les jobs, commande « web ».
 # Lecture du dataset + écriture limitée à la table `corrections`, et droit
-# de lancer le job de réentraînement (pas Gemini, pas les secrets).
+# de lancer le job de réentraînement. Gemini seulement si Watchy est activé.
 
 resource "google_service_account" "web" {
   account_id   = "wmb-web"
@@ -24,6 +24,38 @@ resource "google_bigquery_dataset_iam_member" "web" {
   dataset_id = google_bigquery_dataset.wmb.dataset_id
   role       = "roles/bigquery.dataEditor"
   member     = google_service_account.web.member
+}
+
+# Watchy (var.watchy_actif, désactivé par défaut) : lecture du modèle et secours Gemini.
+resource "google_storage_bucket_iam_member" "web_watchy" {
+  count  = var.watchy_actif ? 1 : 0
+  bucket = google_storage_bucket.modeles.name
+  role   = "roles/storage.objectViewer"
+  member = google_service_account.web.member
+}
+
+resource "google_project_iam_member" "web_watchy_gemini" {
+  count   = var.watchy_actif && !var.gemini_par_cle ? 1 : 0
+  project = var.projet
+  role    = "roles/aiplatform.user"
+  member  = google_service_account.web.member
+}
+
+resource "google_secret_manager_secret_iam_member" "web_watchy_gemini" {
+  count     = var.watchy_actif && var.gemini_par_cle ? 1 : 0
+  secret_id = google_secret_manager_secret.secrets["gemini-api-key"].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.web.member
+}
+
+locals {
+  watchy_env = {
+    WATCHY_PAQUET = "gs://${google_storage_bucket.modeles.name}/${var.watchy_version}/"
+    WATCHY_GEMINI = "1"
+    MODELE_GEMINI = var.modele_gemini
+    REGION_GEMINI = var.region_gemini
+    SECRET_GEMINI = var.gemini_par_cle ? "gemini-api-key" : ""
+  }
 }
 
 resource "google_cloud_run_v2_job_iam_member" "web_jobs" {
@@ -75,7 +107,7 @@ resource "google_cloud_run_v2_service" "web" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "512Mi"
+          memory = var.watchy_actif ? "1Gi" : "512Mi" # PyTorch + modèle Watchy
         }
         cpu_idle = true
       }
@@ -127,6 +159,13 @@ resource "google_cloud_run_v2_service" "web" {
       env {
         name  = "JOB_ANALYSE"
         value = "wmb-analyse"
+      }
+      dynamic "env" {
+        for_each = { for k, v in local.watchy_env : k => v if var.watchy_actif }
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       startup_probe {

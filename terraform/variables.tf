@@ -129,3 +129,15 @@ variable "gemini_par_cle" {
   default     = false
   description = "true : Gemini via l'API publique et la clé du secret gemini-api-key (sans Vertex AI)."
 }
+
+variable "watchy_actif" {
+  type        = bool
+  default     = false
+  description = "true : Watchy répond depuis le site (notre modèle + secours Gemini). Donne au service web la lecture du bucket des modèles et l'accès à Gemini, et passe sa mémoire à 1 Gio."
+}
+
+variable "watchy_version" {
+  type        = string
+  default     = "watchy-v2"
+  description = "Dossier du modèle Watchy dans le bucket des modèles (gs://<projet>-modeles/<version>/)."
+}

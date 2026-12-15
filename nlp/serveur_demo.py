@@ -313,7 +313,8 @@ def application(etat: Etat | None = None):
     if not hasattr(etat, "watchy"):
         from .watchy import Watchy
         etat.watchy = Watchy.depuis_environnement(
-            Path(os.environ.get("MODELES", "modeles")) / "watchy" / "watchy-v1",
+            Path(os.environ.get("WATCHY_PAQUET")
+                 or Path(os.environ.get("MODELES", "modeles")) / "watchy" / "watchy-v2"),
             journal_questions=D / "demo" / "watchy" / "questions.jsonl")
 
     app = FastAPI(title="WatchMyBusiness — démo locale")

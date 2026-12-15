@@ -11,6 +11,7 @@ et les routes /api/*.
     GET  /api/boucle               état de la boucle d'apprentissage
     POST /api/boucle/reentrainer   forcer le job de réentraînement
     GET, POST, DELETE /api/session accès gérant, exigé par tous les autres POST (acces.py)
+    POST /api/watchy               question au chatbot (assistant.py) ; 503 s'il est inactif
 
 SOURCE_DONNEES=local : les mêmes routes lisent un fichier JSON produit par
 `python -m nlp tableau-demo` (avis classés par le modèle maison), sans BigQuery.
@@ -29,7 +30,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from . import acces, entrepot, taxonomie
+from . import acces, assistant, entrepot, taxonomie
 from . import config as configuration
 from .entrepot import serialisable
 
@@ -64,6 +65,12 @@ class CorrectionIn(_BaseModel):
     sentiment: str | None = None
     humeur: str | None = None
     prediction: dict | None = None
+
+
+class QuestionIn(_BaseModel):
+    etablissement_id: str
+    semaine_id: str | None = None
+    question: str
 
 
 class SessionIn(_BaseModel):
@@ -491,6 +498,32 @@ def creer_application():
             raise HTTPException(502, str(err)) from err
         _invalider_cache_avis()
         return resultat
+
+    # Watchy : lecture seule, comme le tableau de bord ; mêmes caches que les routes ci-dessus.
+    lecture = SimpleNamespace(
+        etablissements=source.etablissements,
+        liste_rapports=lambda e, n: _memoriser(f"liste:{e}:{n}:maison",
+                                               lambda: source.liste_rapports(e, n, "maison")),
+        detail_rapport=lambda e, s: _memoriser(f"detail:{e}:{s}:maison",
+                                               lambda: source.detail_rapport(e, s, "maison")),
+        liste_avis=lambda e, d, f, s: _memoriser(
+            f"avis:{e}:{d}:{f}:{s}:False:maison",
+            lambda: source.liste_avis(e, d, f, s, False, "maison")),
+    )
+
+    @app.post("/api/watchy")
+    def route_watchy(corps: QuestionIn):
+        question = corps.question.strip()
+        if not question or len(question) > 500:
+            raise HTTPException(400, "question vide ou trop longue (500 caractères maximum)")
+        watchy = assistant.assistant(cfg)
+        if watchy is None:
+            raise HTTPException(503, "Watchy n'est pas activé sur ce service")
+        try:
+            faits = assistant.faits(lecture, corps.etablissement_id, corps.semaine_id)
+        except KeyError as err:
+            raise HTTPException(404, f"introuvable : {err}") from err
+        return watchy.repondre(question, faits)
 
     @app.get("/api/sante")
     def route_sante():

@@ -46,9 +46,9 @@ deployer.ps1             déploiement de bout en bout
 
 ```powershell
 $B = "gs://watch-my-business-512316-modeles"
-New-Item -ItemType Directory -Force modeles\fallafel\nlp-S-duo, modeles\watchy\watchy-v1 | Out-Null
+New-Item -ItemType Directory -Force modeles\fallafel\nlp-S-duo, modeles\watchy\watchy-v2 | Out-Null
 gcloud storage cp "$B/fallafel-v3+fallafel-v4/*" modeles\fallafel\nlp-S-duo\   # classement des avis
-gcloud storage cp "$B/watchy-v1/*" modeles\watchy\watchy-v1\                  # questions à Watchy
+gcloud storage cp "$B/watchy-v2/*" modeles\watchy\watchy-v2\                  # questions à Watchy
 ```
 
 Dans BigQuery, `jeux_entrainement` contient les vrais avis étiquetés ; `demo_avis` et
