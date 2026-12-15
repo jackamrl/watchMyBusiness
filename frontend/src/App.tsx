@@ -292,7 +292,11 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col font-sans transition-colors duration-200">
+    <div
+      className={`min-h-screen flex flex-col font-sans transition-all duration-300 ${
+        isWatchyOpen && report ? 'lg:pr-[400px]' : '' // place du panneau Watchy, barre du haut comprise
+      }`}
+    >
       {/* Real-time Toast Notification */}
       <NotificationToast
         toast={toast}
@@ -378,9 +382,7 @@ export default function App() {
       <div className="flex-1 flex max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 gap-6">
         {/* Central Dashboard & Review Stream */}
         <main
-          className={`flex-1 min-w-0 space-y-6 pb-20 lg:pb-8 transition-all duration-300 ${
-            isWatchyOpen ? 'lg:mr-[390px]' : ''
-          }`}
+          className="flex-1 min-w-0 space-y-6 pb-20 lg:pb-8"
         >
           {/* Mobile Tabs Switcher (< lg) */}
           <div className="flex lg:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-1 shadow-xs">
