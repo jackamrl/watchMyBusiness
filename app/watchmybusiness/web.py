@@ -10,6 +10,7 @@ et les routes /api/*.
     POST /api/corrections          correction gérant (affichage immédiat + déclenche boucle)
     GET  /api/boucle               état de la boucle d'apprentissage
     POST /api/boucle/reentrainer   forcer le job de réentraînement
+    GET, POST, DELETE /api/session accès gérant, exigé par tous les autres POST (acces.py)
 
 SOURCE_DONNEES=local : les mêmes routes lisent un fichier JSON produit par
 `python -m nlp tableau-demo` (avis classés par le modèle maison), sans BigQuery.
@@ -28,8 +29,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+from . import acces, entrepot, taxonomie
 from . import config as configuration
-from . import entrepot, taxonomie
 from .entrepot import serialisable
 
 # Front React, construit par le Dockerfile (en local : `npm run build:cloud`, puis FRONT=…/dist).
@@ -63,6 +64,10 @@ class CorrectionIn(_BaseModel):
     sentiment: str | None = None
     humeur: str | None = None
     prediction: dict | None = None
+
+
+class SessionIn(_BaseModel):
+    code: str
 
 
 class EtablissementIn(_BaseModel):
@@ -341,8 +346,8 @@ def _invalider_cache_avis() -> None:
 
 
 def creer_application():
-    from fastapi import FastAPI, HTTPException, Query
-    from fastapi.responses import RedirectResponse
+    from fastapi import Cookie, Depends, FastAPI, HTTPException, Query
+    from fastapi.responses import JSONResponse, RedirectResponse
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
@@ -398,7 +403,39 @@ def creer_application():
         )
         return {"nb": len(avis), "avis": avis}
 
-    @app.post("/api/corrections")
+    def connecte(wmb_session: str | None = Cookie(None)) -> bool:
+        return cfg is not None and acces.session_valide(wmb_session, acces.code(cfg))
+
+    def exiger_gerant(ok: bool = Depends(connecte)) -> None:
+        if not ok:
+            raise HTTPException(401, "Connectez-vous avec le code d'accès du gérant.")
+
+    gerant = [Depends(exiger_gerant)]
+
+    @app.get("/api/session")
+    def route_session(ok: bool = Depends(connecte)):
+        return {"connecte": ok}
+
+    @app.post("/api/session")
+    def route_connexion(corps: SessionIn):
+        attendu = acces.code(cfg) if cfg is not None else None
+        if not attendu:
+            raise HTTPException(503, "Aucun code d'accès n'est configuré.")
+        if not acces.code_correct(corps.code, attendu):
+            journal.warning("code d'accès refusé")
+            raise HTTPException(401, "Code incorrect.")
+        reponse = JSONResponse({"connecte": True})
+        reponse.set_cookie(acces.COOKIE, acces.creer_session(attendu), max_age=acces.DUREE_S,
+                           httponly=True, secure=True, samesite="strict")
+        return reponse
+
+    @app.delete("/api/session")
+    def route_deconnexion():
+        reponse = JSONResponse({"connecte": False})
+        reponse.delete_cookie(acces.COOKIE, httponly=True, secure=True, samesite="strict")
+        return reponse
+
+    @app.post("/api/corrections", dependencies=gerant)
     def route_correction(corps: CorrectionIn):
         if cfg is None:
             raise HTTPException(501, "corrections indisponibles en mode local fichier")
@@ -427,7 +464,7 @@ def creer_application():
         from . import boucle_cloud
         return boucle_cloud.etat_api(cfg)
 
-    @app.post("/api/boucle/reentrainer")
+    @app.post("/api/boucle/reentrainer", dependencies=gerant)
     def route_reentrainer():
         if cfg is None:
             raise HTTPException(501, "boucle indisponible en mode local fichier")
@@ -437,7 +474,7 @@ def creer_application():
         lance = boucle_cloud.declencher_job(cfg)
         return {"lance": lance, **boucle_cloud.etat_api(cfg)}
 
-    @app.post("/api/etablissements")
+    @app.post("/api/etablissements", dependencies=gerant)
     def route_creer_etablissement(corps: EtablissementIn):
         """Onboarding cloud : fiche BigQuery + lancement immédiat d'Apify."""
         if cfg is None:

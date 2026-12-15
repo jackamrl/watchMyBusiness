@@ -31,7 +31,7 @@ import {
   semaineParDefaut,
 } from './data/donnees';
 import { apiService } from './services/api';
-import { boucle, EtatBoucle } from './services/boucle';
+import { boucle, EtatBoucle, session } from './services/boucle';
 import { Humeur } from './types';
 import { ApprentissagePanel } from './components/ApprentissagePanel';
 import { AjoutRestaurantModal } from './components/AjoutRestaurantModal';
@@ -82,8 +82,18 @@ export default function App() {
     : '—';
   const semaines = jeu(selectedBusinessId)?.semaines ?? [];
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [userEmail, setUserEmail] = useState<string>('gerant@watchmybusiness.fr');
+  // Accès gérant : sans lui, on consulte seulement. `apresConnexion` : action demandée avant le code.
+  const [connecte, setConnecte] = useState(!CLOUD);
+  const [connexionOuverte, setConnexionOuverte] = useState(false);
+  const apresConnexion = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    session.etat().then((e) => setConnecte(e.connecte)).catch(() => setConnecte(!CLOUD));
+  }, []);
+  const exigerConnexion = (suite: () => void) => {
+    if (connecte) return suite();
+    apresConnexion.current = suite;
+    setConnexionOuverte(true);
+  };
   const [mobileTab, setMobileTab] = useState<'dashboard' | 'reviews' | 'watchy'>('dashboard');
 
   // Loaded data state
@@ -310,13 +320,20 @@ export default function App() {
       />
 
       {/* Authentication Modal */}
-      <AuthModal
-        isOpen={!isAuthenticated}
-        onLogin={(email) => {
-          setUserEmail(email);
-          setIsAuthenticated(true);
-        }}
-      />
+      {connexionOuverte && (
+        <AuthModal
+          onClose={() => {
+            apresConnexion.current = null;
+            setConnexionOuverte(false);
+          }}
+          onConnecte={() => {
+            setConnecte(true);
+            setConnexionOuverte(false);
+            apresConnexion.current?.();
+            apresConnexion.current = null;
+          }}
+        />
+      )}
 
       {/* Annonces de la boucle d'apprentissage */}
       {annonce && (
@@ -373,14 +390,18 @@ export default function App() {
           setActiveThemeFilter(null);
         }}
         weeks={semaines}
-        onAddBusiness={apiOk ? () => setAjoutOuvert(true) : undefined}
+        onAddBusiness={apiOk ? () => exigerConnexion(() => setAjoutOuvert(true)) : undefined}
         moteur={moteur}
         onSelectMoteur={CLOUD ? setMoteur : undefined}
         lastCollectTime={lastCollectTime}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-        userEmail={userEmail}
-        onLogout={() => setIsAuthenticated(false)}
+        connecte={connecte}
+        onConnexion={CLOUD ? () => exigerConnexion(() => {}) : undefined}
+        onDeconnexion={async () => {
+          await session.fermer();
+          setConnecte(false);
+        }}
       />
 
       {/* Main Workspace Layout */}
@@ -602,7 +623,7 @@ export default function App() {
                   apiDisponible={apiOk}
                   business={currentBusiness}
                   occupe={occupe}
-                  onReentrainer={() => action(() => boucle.reentrainer(), 'Réentraînement lancé : le tableau se mettra à jour tout seul.')}
+                  onReentrainer={() => exigerConnexion(() => action(() => boucle.reentrainer(), 'Réentraînement lancé : le tableau se mettra à jour tout seul.'))}
                   onSimuler={() => action(
                     async () => {
                       const r = await boucle.simuler(selectedBusinessId, 10);
@@ -634,7 +655,7 @@ export default function App() {
                   onRespondWithWatchy={handleRespondWithWatchy}
                   onlyToVerify={onlyToVerify}
                   onToggleOnlyToVerify={() => setOnlyToVerify(!onlyToVerify)}
-                  onCorriger={apiOk && moteur === 'maison' ? corriger : undefined}
+                  onCorriger={apiOk && connecte && moteur === 'maison' ? corriger : undefined}
                 />
               </div>
             </>

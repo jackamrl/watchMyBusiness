@@ -86,6 +86,11 @@ Maps. Le tableau se remplit en 2 à 3 minutes et le gérant reçoit son premier 
 e-mail est renseigné. Limite : 8 établissements actifs (`MAX_ETABLISSEMENTS`), car le site est
 public et chaque création déclenche une collecte payante.
 
+**Accès gérant** : créer un établissement, corriger un avis ou réentraîner demande un code, rangé
+dans le secret `code-gerant` ; la consultation reste publique. Lire le code :
+`gcloud secrets versions access latest --secret code-gerant`. Ajouter une version le change et
+déconnecte tout le monde en une minute.
+
 **Rattraper un trou de collecte** (plafonné à 400 avis) :
 `gcloud run jobs execute wmb-collecte --region europe-west1 --wait --update-env-vars ETABLISSEMENT_ID=as-du-fallafel,MAX_AVIS=400`
 

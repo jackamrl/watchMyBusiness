@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, Moon, LogOut } from 'lucide-react';
+import { Sun, Moon, LogIn, LogOut } from 'lucide-react';
 import { WatchyEyeLogo } from './WatchyEyeLogo';
 import { CategorySelector } from './CategorySelector';
 import { BusinessSelector } from './BusinessSelector';
@@ -19,8 +19,9 @@ interface TopBarProps {
   lastCollectTime: string;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
-  userEmail: string;
-  onLogout: () => void;
+  connecte: boolean;
+  onConnexion?: () => void; // absent en démo locale : pas de code d'accès
+  onDeconnexion: () => void;
   moteur?: MoteurAnalyse;
   onSelectMoteur?: (moteur: MoteurAnalyse) => void; // cloud : Notre modèle / Gemini
 }
@@ -37,8 +38,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   lastCollectTime,
   isDarkMode,
   onToggleDarkMode,
-  userEmail,
-  onLogout,
+  connecte,
+  onConnexion,
+  onDeconnexion,
   moteur,
   onSelectMoteur,
 }) => {
@@ -65,15 +67,16 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               {isDarkMode ? <Sun className="size-4.5" /> : <Moon className="size-4.5" />}
             </button>
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="Se déconnecter"
-              title={`Se déconnecter (${userEmail})`}
-              className="size-9 rounded-xl text-marque-100 hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <LogOut className="size-4.5" />
-            </button>
+            {onConnexion && (
+              <button
+                type="button"
+                onClick={connecte ? onDeconnexion : onConnexion}
+                className="h-9 px-3 rounded-xl text-sm font-semibold text-white bg-white/10 hover:bg-white/15 flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                {connecte ? <LogOut className="size-4" /> : <LogIn className="size-4" />}
+                {connecte ? 'Se déconnecter' : 'Se connecter'}
+              </button>
+            )}
           </div>
         </div>
 
