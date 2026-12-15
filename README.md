@@ -1,48 +1,62 @@
-# WatchMyBusiness — rapport hebdomadaire de satisfaction client
+# WatchMyBusiness — satisfaction client, semaine après semaine
 
-Les avis Google Maps d'un établissement sont collectés chaque jour, analysés un
-par un par Gemini, puis synthétisés chaque lundi par un agent Gemini en un
-rapport lisible par le gérant. Tout tourne sur Google Cloud, sans serveur à
-administrer et sans fichier manipulé à la main.
+Les avis Google Maps d'un établissement sont collectés chaque jour, classés un par un par
+**notre propre modèle NLP** (un Transformer entraîné de zéro : sentiment, humeur, thèmes,
+confiance), puis résumés en un rapport hebdomadaire lisible par le gérant. Tout tourne sur
+Google Cloud, sans serveur à administrer.
 
-Établissement de démonstration : **L'As du Fallafel** (Paris, ~14 700 avis Google).
+Gemini a étiqueté les avis d'entraînement ; il reste disponible comme référence de
+comparaison et rédige le rapport du lundi.
 
-Architecture fonctionnelle et technique détaillée : [`docs/architecture.md`](docs/architecture.md).
+Établissement pilote : **L'As du Fallafel** (Paris, ~14 800 avis Google).
+Architecture détaillée : [`docs/architecture.md`](docs/architecture.md).
 
 ```
-Cloud Scheduler (chaque jour 06:00)
-  └─▶ Workflows wmb-quotidien
-        ├─1─▶ Job wmb-collecte   Apify ─▶ Cloud Storage (brut, immuable) ─▶ MERGE avis_bruts
-        └─2─▶ Job wmb-analyse    avis non analysés ─▶ Gemini (JSON imposé) ─▶ avis_analyses
-
-Cloud Scheduler (lundi 08:00)
-  └─▶ Job wmb-rapport            KPI en SQL + agent Gemini outillé ─▶ rapports_hebdo (+ e-mail)
-
-Service wmb-web (public)         page + API en lecture seule sur BigQuery
-Looker Studio                    vues v_kpi_semaine, v_themes, v_avis
+Chaque jour 06:00   Workflows wmb-quotidien
+                      ├─1─▶ wmb-collecte   Apify (nouveaux avis seulement) ─▶ Cloud Storage ─▶ avis_bruts
+                      └─2─▶ wmb-analyse    modèle maison ─▶ avis_analyses ─▶ rapports_hebdo
+Lundi 08:00         wmb-rapport            KPI SQL + rédaction Gemini ─▶ rapports_hebdo + e-mail
+Depuis le site      nouvel établissement ─▶ wmb-collecte ciblé : collecte, analyse, rapports, e-mail
+                    correction d'un avis ─▶ wmb-boucle : réentraînement, puis garde-fou
 ```
+
+Le service public `wmb-web` sert le tableau de bord complet sur `/watchy/`, une page simple
+sur `/` et l'API sur `/api/`.
 
 ## Structure du dépôt
 
 ```
-app/                     image Docker unique (jobs + service web)
-  watchmybusiness/
-    __main__.py          point d'entrée : collecte | rejouer | analyse | rapport | web
-    apify.py             client Apify et normalisation des avis
-    depot_brut.py        zone de dépôt Cloud Storage
-    collecte.py          job collecte (et rejeu depuis le dépôt brut)
-    gemini.py            analyse d'un avis : prompt, schéma, validation
-    analyse.py           job analyse (parallélisme, réessais)
-    rapport.py           job rapport : KPI SQL, outils et agent Gemini
-    courriel.py          envoi SMTP facultatif
-    web.py, static/      tableau de bord et son API
-    entrepot.py          accès BigQuery (requêtes paramétrées, MERGE idempotent)
-    config.py, secrets.py, taxonomie.py
+app/watchmybusiness/     image Docker unique (jobs + service web)
+  collecte.py, apify.py  collecte, puis enchaînement pour un nouvel établissement
+  analyse.py, nlp/       classement par le modèle maison (ou Gemini : gemini.py)
+  rapport.py, courriel.py  rapport du lundi et e-mails
+  onboarding.py          création d'un établissement depuis le site
+  boucle_cloud.py        corrections du gérant et réentraînement
+  web.py, static/        API et page simple
+nlp/                     entraînement, évaluation, démo locale, Watchy (python -m nlp …)
+frontend/                tableau de bord React (démo locale et cloud)
 terraform/               toute l'infrastructure GCP
 tests/                   tests unitaires (sans accès réseau)
 outils/diagnostic.py     essais locaux contre le vrai projet
 deployer.ps1             déploiement de bout en bout
 ```
+
+## Données et modèles
+
+`data/` et `modeles/` ne sont **jamais** versionnés. Les modèles sont sur Cloud Storage :
+
+```powershell
+$B = "gs://watch-my-business-512316-modeles"
+New-Item -ItemType Directory -Force modeles\fallafel\nlp-S-duo, modeles\watchy\watchy-v1 | Out-Null
+gcloud storage cp "$B/fallafel-v3+fallafel-v4/*" modeles\fallafel\nlp-S-duo\   # classement des avis
+gcloud storage cp "$B/watchy-v1/*" modeles\watchy\watchy-v1\                  # questions à Watchy
+```
+
+Dans BigQuery, `jeux_entrainement` contient les vrais avis étiquetés ; `demo_avis` et
+`demo_etablissements` ne contiennent que des données **synthétiques**.
+
+Démo locale (plusieurs restaurants, boucle, Watchy) : voir
+[`frontend/README.md`](frontend/README.md) et [`nlp/README.md`](nlp/README.md).
 
 ## Déployer
 
@@ -68,15 +82,18 @@ gcloud run jobs execute wmb-collecte --region europe-west1 --wait --args="rejoue
 terraform -chdir=terraform output tableau_de_bord                 # URL du tableau de bord
 ```
 
-**Ajouter un établissement** : une entrée de plus dans `etablissements`
-(`terraform.tfvars`), puis `.\deployer.ps1`. L'URL Maps doit contenir
-l'identifiant de lieu `!1s0x…:0x…` : ouvrir le lien `maps.app.goo.gl` dans un
-navigateur et copier l'URL finale.
+**Ajouter un établissement** : depuis le site, « Ajouter un restaurant », avec le lien Google
+Maps. Le tableau se remplit en 2 à 3 minutes et le gérant reçoit son premier rapport si son
+e-mail est renseigné. Limite : 8 établissements actifs (`MAX_ETABLISSEMENTS`), car le site est
+public et chaque création déclenche une collecte payante.
 
-**E-mail** (facultatif) : renseigner `smtp` dans `terraform.tfvars`, puis
-`"mot-de-passe-application" | gcloud secrets versions add smtp-mot-de-passe --data-file=-`.
+**Rattraper un trou de collecte** (plafonné à 400 avis) :
+`gcloud run jobs execute wmb-collecte --region europe-west1 --wait --update-env-vars ETABLISSEMENT_ID=as-du-fallafel,MAX_AVIS=400`
 
-**Faire évoluer l'analyse** : modifier le prompt ou la taxonomie, incrémenter
+**E-mail** (facultatif) : renseigner `smtp` dans `terraform.tfvars` et déposer le mot de passe
+d'application dans le secret `smtp-mot-de-passe`.
+
+**Faire évoluer l'analyse Gemini** : modifier le prompt ou la taxonomie, incrémenter
 `VERSION_PROMPT` dans `gemini.py`, redéployer. Le job d'analyse retraite tout
 l'historique sous la nouvelle version, sans écraser l'ancienne : on peut comparer.
 
@@ -100,6 +117,6 @@ Les outils de diagnostic utilisent les identifiants `gcloud auth application-def
 
 ## Coût
 
-100 avis collectés, 68 analysés, un rapport : quelques centimes (Apify et
-Gemini). BigQuery, Cloud Storage, Cloud Run, Scheduler et Workflows restent dans
-les quotas gratuits. Un budget de 5 € alerte par e-mail à 50 % et 100 %.
+Environ 0,06 $ d'Apify pour 100 avis ; seuls les avis plus récents que le dernier connu sont
+demandés. Le classement par notre modèle ne coûte aucun jeton. Un budget de 5 € alerte par
+e-mail à 50 % et 100 %.

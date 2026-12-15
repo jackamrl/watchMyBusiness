@@ -1,14 +1,10 @@
-"""Publie les résultats NLP maison déjà en BigQuery pour le tableau de bord cloud.
+"""Rapports hebdomadaires calculés depuis BigQuery, sans modèle externe.
 
-Les tables `avis_historique` et `analyses_maison` sont déjà remplies. Ce module :
+`publier_semaines` est appelé par le job d'analyse pour les semaines qui ont reçu de
+nouveaux avis. La commande recalcule toutes les semaines de tous les établissements :
 
-1. Ajoute `humeur` / `confiance` dans `avis_analyses` (après Terraform) depuis
-   `analyses_maison`, pour que le job web et les vues lisent un seul endroit.
-2. Calcule les rapports hebdomadaires à partir des analyses maison (sans Gemini)
-   et les MERGE dans `rapports_hebdo`.
-
+    python -m nlp publier-cloud --dry-run
     python -m nlp publier-cloud
-    python -m nlp publier-cloud --semaines 52 --dry-run
 """
 
 from __future__ import annotations
@@ -17,7 +13,7 @@ import json
 import logging
 import os
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from watchmybusiness import config as configuration
 from watchmybusiness import entrepot, taxonomie
@@ -28,7 +24,6 @@ from .tableau_demo import _extrait, _synthese, classement, tendance
 journal = logging.getLogger(__name__)
 
 VERSION_DEFAUT = "fallafel-v3+fallafel-v4"
-MODELE_DEFAUT = "maison-fallafel-v3+fallafel-v4"
 SEUIL_DEFAUT = 0.92
 
 
@@ -58,19 +53,20 @@ def synchroniser_analyses(cfg, version: str = VERSION_DEFAUT) -> int:
     return job.num_dml_affected_rows or 0
 
 
-def _charger_avis(cfg, version: str) -> list[dict]:
-    """Avis avec texte + analyse maison (tables dédiées, déjà peuplées)."""
+def _charger_avis(cfg, etablissement_id: str, version: str) -> list[dict]:
+    """Avis avec texte et leur analyse, dans les tables du pipeline."""
     return entrepot.requete(
         cfg,
         f"""
-        SELECT
-          h.review_id, h.etablissement_id, h.date_avis, h.note, h.texte,
-          a.sentiment, a.score, a.humeur, a.confiance, a.a_verifier, a.themes, a.modele
-        FROM {cfg.table('avis_historique')} h
-        JOIN {cfg.table('analyses_maison')} a USING (review_id)
-        WHERE h.texte IS NOT NULL AND a.modele LIKE 'maison-%'
-        ORDER BY h.date_avis
+        SELECT b.review_id, b.etablissement_id, b.date_avis, b.note, b.texte,
+               a.sentiment, a.score, a.humeur, a.confiance, a.themes
+        FROM {cfg.table('avis_bruts')} b
+        JOIN {cfg.table('avis_analyses')} a
+          ON a.review_id = b.review_id AND a.version_prompt = @version
+        WHERE b.etablissement_id = @etab AND b.texte IS NOT NULL
+        ORDER BY b.date_avis
         """,
+        {"etab": etablissement_id, "version": version},
     )
 
 
@@ -86,8 +82,9 @@ def _rapports_depuis_avis(
     for a in avis:
         if a.get("etablissement_id") and a["etablissement_id"] != etablissement_id:
             continue
-        d = a["date_avis"] if isinstance(a["date_avis"], date) else date.fromisoformat(str(a["date_avis"]))
-        lignes = []
+        d = a["date_avis"]
+        if not isinstance(d, date):
+            d = date.fromisoformat(str(d))
         themes = []
         for t in a.get("themes") or []:
             theme = t["theme"] if isinstance(t, dict) else t
@@ -142,8 +139,8 @@ def _rapports_depuis_avis(
             "tendance": tendance(pct["POSITIF"], pct["NEGATIF"]),
             "top_negatifs": classement(themes, "negatif"),
             "top_positifs": classement(themes, "positif"),
-            "humeurs": [{"humeur": h, "nb": c}
-                        for h, c in Counter(l["humeur"] for l in semaine if l["humeur"]).most_common()],
+            "humeurs": [{"humeur": h, "nb": c} for h, c in Counter(
+                l["humeur"] for l in semaine if l["humeur"]).most_common()],
             "modele": modele,
             "version_prompt": version,
         }
@@ -157,38 +154,9 @@ def _rapports_depuis_avis(
     return rapports
 
 
-def publier_rapports(
-    cfg,
-    version: str = VERSION_DEFAUT,
-    modele: str = MODELE_DEFAUT,
-    etablissement_id: str = "as-du-fallafel",
-    nb_semaines: int = 52,
-    seuil: float = SEUIL_DEFAUT,
-    dry_run: bool = False,
-) -> dict:
-    avis = _charger_avis(cfg, version)
-    rapports = _rapports_depuis_avis(avis, etablissement_id, version, modele, nb_semaines, seuil)
-    if dry_run:
-        return {"avis": len(avis), "rapports": len(rapports),
-                "semaines": [r["semaine_id"] for r in rapports[-5:]]}
-    return {"avis": len(avis), **_ecrire_rapports(cfg, rapports)}
-
-
 def publier_semaines(cfg, etablissement_id: str, version: str, seuil: float, dates) -> int:
     """Recalcule les rapports des semaines contenant `dates`, depuis les tables du pipeline."""
-    avis = entrepot.requete(
-        cfg,
-        f"""
-        SELECT b.review_id, b.etablissement_id, b.date_avis, b.note, b.texte,
-               a.sentiment, a.humeur, a.confiance, a.themes
-        FROM {cfg.table('avis_bruts')} b
-        JOIN {cfg.table('avis_analyses')} a
-          ON a.review_id = b.review_id AND a.version_prompt = @version
-        WHERE b.etablissement_id = @etab AND b.texte IS NOT NULL
-        ORDER BY b.date_avis
-        """,
-        {"etab": etablissement_id, "version": version},
-    )
+    avis = _charger_avis(cfg, etablissement_id, version)
     lundis = {(d - timedelta(days=d.weekday())).isoformat() for d in dates}
     # Toutes les semaines sont calculées (comparaison à la précédente), seules
     # les semaines touchées sont écrites.
@@ -198,22 +166,6 @@ def publier_semaines(cfg, etablissement_id: str, version: str, seuil: float, dat
     if rapports:
         _ecrire_rapports(cfg, rapports)
     return len(rapports)
-
-
-def _charger_avis_gemini(cfg) -> list[dict]:
-    return entrepot.requete(
-        cfg,
-        f"""
-        SELECT
-          b.review_id, b.etablissement_id, b.date_avis, b.note, b.texte,
-          a.sentiment, a.score, a.humeur, a.confiance, a.themes, a.modele
-        FROM {cfg.table('avis_bruts')} b
-        JOIN {cfg.table('avis_analyses')} a
-          ON a.review_id = b.review_id AND a.version_prompt = 'v1'
-        WHERE b.texte IS NOT NULL
-        ORDER BY b.date_avis
-        """,
-    )
 
 
 def _ecrire_rapports(cfg, rapports: list[dict]) -> dict:
@@ -247,7 +199,7 @@ def _ecrire_rapports(cfg, rapports: list[dict]) -> dict:
             "synthese": r["synthese"],
             "modele": r["modele"],
             "version_prompt": r["version_prompt"],
-            "genere_le": datetime.now(timezone.utc).isoformat(),
+            "genere_le": datetime.now(UTC).isoformat(),
             "statut_email": "non_envoye",
         })
     ecrits = entrepot.fusionner(
@@ -271,41 +223,26 @@ def executer(
         try:
             bilan["sync_avis_analyses"] = synchroniser_analyses(cfg, version)
         except Exception as erreur:
-            journal.warning("sync humeur/confiance impossible (schéma pas encore à jour ?) : %s", erreur)
+            journal.warning("sync humeur/confiance impossible (schéma à jour ?) : %s", erreur)
             bilan["sync_erreur"] = str(erreur)
-    avis = _charger_avis(cfg, version)
-    rapports = _rapports_depuis_avis(
-        avis, "as-du-fallafel", version, MODELE_DEFAUT, semaines, SEUIL_DEFAUT
-    )
-    if dry_run:
-        bilan.update({"avis": len(avis), "rapports": len(rapports),
-                      "semaines": [r["semaine_id"] for r in rapports[-5:]]})
-    else:
-        bilan.update({"avis": len(avis), **_ecrire_rapports(cfg, rapports)})
+    etablissements = entrepot.requete(
+        cfg, f"SELECT etablissement_id FROM {cfg.table('etablissements')} WHERE actif")
+    moteurs = [(version, f"maison-{version}")]
     if aussi_gemini:
-        try:
-            if dry_run:
-                avis_g = _charger_avis_gemini(cfg)
-                for a in avis_g:
+        moteurs.append(("v1", "gemini-3.5-flash"))
+    for etab in (e["etablissement_id"] for e in etablissements):
+        for version_prompt, modele in moteurs:
+            avis = _charger_avis(cfg, etab, version_prompt)
+            if version_prompt == "v1":
+                for a in avis:  # la confiance n'est calibrée que pour notre modèle
                     if a.get("confiance") is None:
-                        a["confiance"] = abs(float(a["score"])) if a.get("score") is not None else 0.8
-                r_g = _rapports_depuis_avis(
-                    avis_g, "as-du-fallafel", "v1", "gemini-3.5-flash", semaines, SEUIL_DEFAUT
-                )
-                bilan["gemini"] = {"avis": len(avis_g), "rapports": len(r_g),
-                                   "semaines": [r["semaine_id"] for r in r_g[-5:]]}
-            else:
-                avis_g = _charger_avis_gemini(cfg)
-                for a in avis_g:
-                    if a.get("confiance") is None:
-                        a["confiance"] = abs(float(a["score"])) if a.get("score") is not None else 0.8
+                        a["confiance"] = abs(float(a["score"])) if a.get("score") else 0.8
                     a["a_verifier"] = False
-                r_g = _rapports_depuis_avis(
-                    avis_g, "as-du-fallafel", "v1", "gemini-3.5-flash", semaines, SEUIL_DEFAUT
-                )
-                bilan["gemini"] = _ecrire_rapports(cfg, r_g)
-                bilan["gemini"]["avis"] = len(avis_g)
-        except Exception as erreur:
-            journal.warning("rapports Gemini non publiés : %s", erreur)
-            bilan["gemini_erreur"] = str(erreur)
+            rapports = _rapports_depuis_avis(
+                avis, etab, version_prompt, modele, semaines, SEUIL_DEFAUT)
+            if rapports and not dry_run:
+                _ecrire_rapports(cfg, rapports)
+            bilan[f"{etab}/{version_prompt}"] = {
+                "avis": len(avis), "rapports": len(rapports),
+                "dernieres": {r["semaine_id"]: r["nb_avis"] for r in rapports[-3:]}}
     return bilan

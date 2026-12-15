@@ -21,3 +21,11 @@ etablissements = [
     actif         = true
   },
 ]
+
+# Envoi des rapports (facultatif). Mot de passe d'application : secret smtp-mot-de-passe.
+# smtp = {
+#   hote        = "smtp.gmail.com"
+#   port        = 587
+#   utilisateur = "moi@gmail.com"
+#   expediteur  = "WatchMyBusiness <moi@gmail.com>"
+# }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, Moon, LogOut, Radio, RefreshCw } from 'lucide-react';
+import { Sun, Moon, LogOut, Radio } from 'lucide-react';
 import { WatchyEyeLogo } from './WatchyEyeLogo';
 import { CategorySelector } from './CategorySelector';
 import { BusinessSelector } from './BusinessSelector';
@@ -21,7 +21,6 @@ interface TopBarProps {
   onToggleDarkMode: () => void;
   userEmail: string;
   onLogout: () => void;
-  onManualTriggerCollect?: () => void;
   moteur?: MoteurAnalyse;
   onSelectMoteur?: (moteur: MoteurAnalyse) => void; // cloud : Notre modèle / Gemini
 }
@@ -40,7 +39,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleDarkMode,
   userEmail,
   onLogout,
-  onManualTriggerCollect,
   moteur,
   onSelectMoteur,
 }) => {
@@ -78,17 +76,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                 {lastCollectTime}
               </span>
 
-              {onManualTriggerCollect && (
-                <button
-                  type="button"
-                  onClick={onManualTriggerCollect}
-                  title="Simuler une collecte d'avis immédiate"
-                  className="ml-1 p-0.5 hover:text-emerald-950 dark:hover:text-emerald-100 hover:rotate-180 transition-transform duration-300 cursor-pointer"
-                  aria-label="Collecte manuelle"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                </button>
-              )}
             </div>
 
             {/* Dark Mode Toggle */}
