@@ -89,8 +89,10 @@ def test_courriel_contient_kpi_synthese_et_themes():
             "top_negatifs": json.dumps([{"libelle": "Attente", "occurrences": 2}]),
         },
     )
-    assert "2026-W42" in message["Subject"]
+    assert message["Subject"].endswith("semaine du 12 octobre")
+    assert message["Subject"].startswith("L'As du Fallafel")
     corps_html = message.get_body(("html",)).get_content()
     assert "<b>attente</b>" in corps_html
-    assert "<li>Un serveur</li>" in corps_html
+    assert "• Un serveur" in corps_html  # rapport rédigé par Gemini : texte conservé
+    assert "4,1&nbsp;/&nbsp;5" in corps_html and "/watchy/" in corps_html
     assert "Attente" in corps_html
