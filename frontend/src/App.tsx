@@ -182,7 +182,7 @@ export default function App() {
         const lb = await apiService.getLeaderboard(selectedCategory);
         setLeaderboard(lb);
         const tous = await Promise.all(lb.map((e) =>
-          apiService.getAvis(e.business.id, jeu(e.business.id)!.semaines[0].id)));
+          apiService.getAvis(e.business.id, semaineParDefaut(e.business.id)!)));
         setReviews(tous.flatMap((r) => r.avis));
         setReport(null);
         setHistoricalTrends([]);

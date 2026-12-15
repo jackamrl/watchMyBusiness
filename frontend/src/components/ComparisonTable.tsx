@@ -24,7 +24,7 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({
             </h2>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            Chaque établissement sur sa semaine la plus récente
+            Classés par part d’avis positifs, chacun sur sa dernière semaine complète
           </p>
         </div>
         <span className="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 self-start sm:self-auto">
@@ -53,7 +53,7 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({
               return (
                 <tr
                   key={entry.business.id}
-                  className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition duration-150"
+                  className="hover:bg-slate-50/80 dark:hover:bg-marque-700/50 transition duration-150"
                 >
                   {/* Rank */}
                   <td className="py-3 px-3 whitespace-nowrap">
@@ -86,10 +86,10 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({
                   <td className="py-3 px-3 text-center whitespace-nowrap">
                     <div className="inline-flex items-center gap-1 font-semibold text-slate-900 dark:text-white">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                      <span>{entry.business.rating.toFixed(1).replace('.', ',')}</span>
+                      <span>{entry.business.totalReviews ? entry.business.rating.toFixed(1).replace('.', ',') : '—'}</span>
                     </div>
                     <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                      {entry.business.totalReviews.toLocaleString('fr-FR')} total
+                      {entry.business.totalReviews ? `${entry.business.totalReviews.toLocaleString('fr-FR')} avis` : 'non relevée'}
                     </div>
                   </td>
 
@@ -154,7 +154,7 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectBusiness(entry.business.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-emerald-600 dark:hover:bg-emerald-500 hover:bg-slate-800 text-xs font-semibold transition cursor-pointer shadow-xs"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-marque-800 text-white dark:bg-emerald-600 dark:hover:bg-emerald-500 hover:bg-marque-700 text-xs font-semibold transition cursor-pointer shadow-xs"
                     >
                       <span>Voir le détail</span>
                       <ArrowRight className="w-3 h-3" />

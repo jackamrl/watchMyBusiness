@@ -74,7 +74,7 @@ export const WatchyAgentPanel: React.FC<WatchyAgentPanelProps> = ({
     {
       id: 'welcome',
       sender: 'watchy',
-      text: `Bonjour ! Je suis **Watchy**, votre analyste dédié. J'ai lu les ${report.nb_avis} avis de **${businessName}** sur la **${currentWeekLabel}**, tels que notre modèle les a classés.\n\nJe réponds uniquement à partir de ces chiffres et je cite les avis concernés. Posez une question ou choisissez une suggestion ci-dessous.`,
+      text: `Bonjour ! Je suis **Watchy**, votre analyste dédié. J'ai lu les ${report.nb_avis} avis de **${businessName}** sur la **${currentWeekLabel}**, tels que notre modèle les a classés.\n\nJe réponds uniquement à partir de ces chiffres et je cite les avis concernés. Posez une question ou choisissez une suggestion ci-dessus.`,
       timestamp: 'À l instant',
     },
   ]);

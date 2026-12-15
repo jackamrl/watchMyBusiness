@@ -5,7 +5,7 @@ import {
   BusinessLeaderboardEntry,
   ThemeMetric,
 } from '../types';
-import { BUSINESSES, completerSemaine, jeu, RapportBrut, SOURCE } from '../data/donnees';
+import { BUSINESSES, completerSemaine, jeu, RapportBrut, semaineParDefaut, SOURCE } from '../data/donnees';
 import { boucle } from './boucle';
 import { calculateAverageConfidence, determineBusinessWeather } from '../utils/metrics';
 
@@ -146,11 +146,11 @@ export const apiService = {
     return { nb: avis.length, avis };
   },
 
-  /** Classement : chaque établissement sur sa semaine la plus récente. */
+  /** Classement par part d'avis positifs, chacun sur sa dernière semaine complète. */
   async getLeaderboard(categoryId: string): Promise<BusinessLeaderboardEntry[]> {
     const liste = BUSINESSES.filter((b) => b.category === categoryId && jeu(b.id)?.rapports.length);
-    return Promise.all(liste.map(async (business) => {
-      const report = await apiService.getRapportDetail(business.id, jeu(business.id)!.semaines[0].id);
+    const entrees = await Promise.all(liste.map(async (business) => {
+      const report = await apiService.getRapportDetail(business.id, semaineParDefaut(business.id)!);
       return {
         business,
         nb_avis: report.nb_avis,
@@ -163,6 +163,7 @@ export const apiService = {
         score_confiance: report.score_confiance_moyen,
       };
     }));
+    return entrees.sort((a, b) => b.pct_positifs - a.pct_positifs || b.nb_avis - a.nb_avis);
   },
 
   /** Assistant Watchy. Avec l'API : NOTRE modèle comprend la question, la réponse vient
