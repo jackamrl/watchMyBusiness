@@ -9,7 +9,7 @@ import re
 import smtplib
 from email.message import EmailMessage
 
-from . import secrets
+from . import secrets, taxonomie
 from .config import Config
 
 journal = logging.getLogger(__name__)
@@ -40,7 +40,8 @@ def construire(etab: dict, rapport: dict) -> EmailMessage:
     )
     message.set_content(f"{entete}\n\n{rapport['synthese']}")
     themes = "".join(
-        f"<tr><td>{html.escape(t['libelle'])}</td><td align='right'>{t['occurrences']}</td></tr>"
+        f"<tr><td>{html.escape(t.get('libelle') or taxonomie.libelle(t['theme']))}</td>"
+        f"<td align='right'>{t['occurrences']}</td></tr>"
         for t in json.loads(rapport["top_negatifs"])
     )
     message.add_alternative(

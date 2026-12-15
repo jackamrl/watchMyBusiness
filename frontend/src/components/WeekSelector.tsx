@@ -51,11 +51,11 @@ export const WeekSelector: React.FC<WeekSelectorProps> = ({
           value={currentWeek.id}
           onChange={(e) => onSelectWeek(e.target.value)}
           aria-label="Choisir une semaine"
-          className="max-w-[290px] py-1.5 bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+          className="max-w-[320px] py-1.5 bg-transparent text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
         >
           {WEEKS_LIST.map((w) => (
             <option key={w.id} value={w.id} className="text-slate-900 bg-white dark:text-white dark:bg-slate-800">
-              {w.id.slice(5)} · {w.dates} · {w.nbAvis} avis
+              {w.id} · {w.dates} · {w.nbAvis} avis
             </option>
           ))}
         </select>

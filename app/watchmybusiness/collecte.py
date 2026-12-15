@@ -92,6 +92,8 @@ def executer(config: Config) -> int:
         raise SystemExit(f"{echecs} établissement(s) en échec")
     if cible and config.moteur_analyse == "maison":
         _analyser_aussitot(config)
+        if cible not in connus:  # première collecte seulement, pas à chaque rattrapage
+            _envoyer_premier_rapport(config, cible)
     return 0
 
 
@@ -107,6 +109,47 @@ def _analyser_aussitot(config: Config) -> None:
         analyse.executer(config)
     except (Exception, SystemExit) as erreur:
         journal.error("avis collectés, mais analyse en échec : %s", erreur)
+
+
+def _envoyer_premier_rapport(config: Config, etablissement_id: str) -> None:
+    """E-mail de bienvenue : le rapport de la dernière semaine complète.
+
+    Comme l'analyse, un échec est seulement journalisé (pas de seconde collecte payée).
+    """
+    from . import courriel
+
+    try:
+        lignes = entrepot.requete(
+            config,
+            f"""
+            SELECT r.*, e.nom, e.email_manager
+            FROM {config.table('rapports_hebdo')} r
+            JOIN {config.table('etablissements')} e USING (etablissement_id)
+            WHERE etablissement_id = @etab AND r.version_prompt = @version AND r.nb_avis > 0
+              AND IFNULL(e.email_manager, '') != ''
+            ORDER BY r.periode_fin < CURRENT_DATE(@fuseau) DESC, r.periode_debut DESC
+            LIMIT 1
+            """,
+            {"etab": etablissement_id, "version": config.version_modele,
+             "fuseau": config.fuseau},
+        )
+        if not lignes:
+            journal.info("%s : pas d'e-mail (adresse ou rapport absent)", etablissement_id)
+            return
+        rapport = lignes[0]
+        statut = courriel.envoyer_rapport(config, rapport, rapport)
+        journal.info("%s : premier rapport %s, e-mail %s",
+                     etablissement_id, rapport["semaine_id"], statut)
+        entrepot.requete(
+            config,
+            f"UPDATE {config.table('rapports_hebdo')} SET statut_email = @statut "
+            "WHERE etablissement_id = @etab AND semaine_id = @semaine "
+            "AND version_prompt = @version",
+            {"statut": statut, "etab": etablissement_id, "semaine": rapport["semaine_id"],
+             "version": config.version_modele},
+        )
+    except Exception as erreur:
+        journal.error("premier rapport non envoyé : %s", erreur)
 
 
 def rejouer(config: Config, prefixe: str) -> int:

@@ -98,7 +98,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
             <>
               <div className={`flex items-center gap-1.5 mt-1 text-sm font-extrabold ${d.accepte ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
                 {d.accepte ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {d.accepte ? `${d.version} en service` : 'Version refusée'}
+                {!d.accepte ? 'Version refusée' : d.version === etat.version ? `${d.version} en service` : `${d.version} acceptée, remplacée depuis`}
               </div>
               <div className="text-[11px] text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
                 {d.apprises_apres == null

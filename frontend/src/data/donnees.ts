@@ -219,13 +219,15 @@ function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string):
         ? { sentiment: SENTIMENTS[a.prediction_modele.sentiment], humeur: a.prediction_modele.humeur }
         : undefined,
     }));
+  const recents = rapports.slice(0, NB_SEMAINES_TENDANCE);
+  const plusieursAnnees = new Set(recents.map((r) => r.semaine_id.slice(0, 4))).size > 1;
   return {
     rapports,
     semaines,
     avis,
-    tendances: rapports.slice(0, NB_SEMAINES_TENDANCE).reverse().map((r) => ({
+    tendances: [...recents].reverse().map((r) => ({
       semaine_id: r.semaine_id,
-      label: r.semaine_id.slice(5),
+      label: plusieursAnnees ? `${r.semaine_id.slice(5)} ${r.semaine_id.slice(0, 4)}` : r.semaine_id.slice(5),
       pct_positifs: r.nb_avis ? r.pct_positif : null,
       pct_negatifs: r.nb_avis ? r.pct_negatif : null,
       nb_avis: r.nb_avis,
