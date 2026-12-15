@@ -88,6 +88,13 @@ const normaliser = <T extends EtatBoucle>(e: T): T => ({
   historique: e.historique.map(normaliserEntrainement),
 });
 
+/** Accès gérant : un cookie signé, posé par le serveur. La démo locale n'en a pas besoin. */
+export const session = {
+  etat: () => (CLOUD ? appel<{ connecte: boolean }>('/api/session') : Promise.resolve({ connecte: true })),
+  ouvrir: (code: string) => appel<{ connecte: boolean }>('/api/session', { code }),
+  fermer: () => fetch('/api/session', { method: 'DELETE' }),
+};
+
 const base = () => (CLOUD ? '' : `${API}/api/demo`);
 
 export const boucle = {

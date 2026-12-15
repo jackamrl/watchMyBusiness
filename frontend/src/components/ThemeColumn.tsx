@@ -52,15 +52,15 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
         <div className="flex items-center gap-2.5">
           <HeaderIcon className="w-5 h-5 shrink-0" />
           <div>
-            <h3 className="text-sm font-extrabold tracking-tight">
+            <h3 className="text-sm font-bold tracking-tight">
               {styles.title}
             </h3>
-            <p className="text-[11px] opacity-85 leading-tight mt-0.5">
+            <p className="text-xs opacity-85 leading-tight mt-0.5">
               {styles.subtitle}
             </p>
           </div>
         </div>
-        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 shadow-xs">
+        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 shadow-xs">
           {themes.length} thèmes
         </span>
       </div>
@@ -88,11 +88,11 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
                     {item.libelle}
                   </span>
                   {isActive && (
-                    <span className="flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-900">
+                    <span className="flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-900">
                       <Filter className="w-2.5 h-2.5" />
                       Filtré
                     </span>
@@ -103,7 +103,7 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
                   {/* Variation arrow vs previous week */}
                   {item.variation_pts !== undefined && (
                     <span
-                      className={`flex items-center text-[11px] font-bold ${
+                      className={`flex items-center text-xs font-semibold ${
                         item.variation_pts > 0 ? styles.arrowUp : styles.arrowDown
                       }`}
                       title={`${item.variation_pts > 0 ? '+' : ''}${item.variation_pts} pts vs semaine précédente`}
@@ -113,13 +113,13 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
                       ) : item.variation_pts < 0 ? (
                         <TrendingDown className="w-3.5 h-3.5 mr-0.5" />
                       ) : (
-                        <Minus className="w-3 h-3 text-slate-400 mr-0.5" />
+                        <Minus className="w-3 h-3 text-slate-500 mr-0.5" />
                       )}
                       {item.variation_pts > 0 ? `+${item.variation_pts}` : item.variation_pts} pts
                     </span>
                   )}
 
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${styles.pillBg}`}>
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${styles.pillBg}`}>
                     {item.occurrences} avis ({item.pourcentage}%)
                   </span>
                 </div>
@@ -128,7 +128,7 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
               {/* Progress Bar */}
               <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden mt-2">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${styles.barColor}`}
+                  className={`h-full rounded-full ${styles.barColor}`}
                   style={{ width: `${Math.min(item.pourcentage, 100)}%` }}
                 />
               </div>
@@ -139,7 +139,7 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
                   {item.citations.slice(0, 2).map((quote, qIdx) => (
                     <div
                       key={qIdx}
-                      className="text-[11px] text-slate-600 dark:text-slate-400 italic flex items-start gap-1.5 leading-snug"
+                      className="text-xs text-slate-600 dark:text-slate-400 italic flex items-start gap-1.5 leading-snug"
                     >
                       <Quote className={`w-3 h-3 shrink-0 mt-0.5 ${styles.quoteColor}`} />
                       <span>« {quote} »</span>
@@ -152,14 +152,14 @@ export const ThemeColumn: React.FC<ThemeColumnProps> = ({
         })}
 
         {themes.length === 0 && (
-          <div className="p-6 text-center text-xs text-slate-400 italic bg-slate-50 dark:bg-slate-800/40 rounded-xl">
+          <div className="p-6 text-center text-xs text-slate-500 italic bg-slate-50 dark:bg-slate-800/40 rounded-xl">
             Aucun thème spécifique identifié sur cette période.
           </div>
         )}
       </div>
 
       <div className="mt-3 text-right">
-        <span className="text-[10px] text-slate-400 dark:text-slate-500">
+        <span className="text-[11px] text-slate-500 dark:text-slate-500">
           Astuce : cliquez sur un thème pour isoler les avis correspondants ci-dessous
         </span>
       </div>

@@ -12,7 +12,7 @@ export const SyntheseCard: React.FC<SyntheseCardProps> = ({ synthese, semaineId 
   const gras = (texte: string) =>
     texte.split(/(\*\*.*?\*\*)/g).map((p, i) =>
       p.startsWith('**') && p.endsWith('**') ? (
-        <strong key={i} className="font-bold text-slate-900 dark:text-white">{p.slice(2, -2)}</strong>
+        <strong key={i} className="font-semibold text-slate-900 dark:text-white">{p.slice(2, -2)}</strong>
       ) : (
         <React.Fragment key={i}>{p}</React.Fragment>
       ),
@@ -36,7 +36,7 @@ export const SyntheseCard: React.FC<SyntheseCardProps> = ({ synthese, semaineId 
     if (ligne.startsWith('## ')) {
       fermer();
       blocs.push(
-        <h3 key={`h${blocs.length}`} className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-2 first:pt-0">
+        <h3 key={`h${blocs.length}`} className="text-sm font-bold text-slate-900 dark:text-white pt-3 first:pt-0">
           {ligne.slice(3)}
         </h3>,
       );
@@ -53,13 +53,13 @@ export const SyntheseCard: React.FC<SyntheseCardProps> = ({ synthese, semaineId 
     <section className="h-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
-          <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Rapport du lundi</h2>
+          <FileText className="w-5 h-5 text-marque-700 dark:text-marque-400" />
+          <h2 className="text-base font-bold text-slate-900 dark:text-white">Rapport du lundi</h2>
         </div>
-        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{semaineId}</span>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{semaineId}</span>
       </div>
       <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{blocs}</div>
-      <p className="mt-4 text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
         Chiffres calculés à partir des avis classés par notre modèle · envoyé par e-mail chaque lundi à 8 h
       </p>
     </section>

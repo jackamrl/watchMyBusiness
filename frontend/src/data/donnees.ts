@@ -180,6 +180,9 @@ let JEUX: Record<string, JeuEtablissement> = {};
 const numeroStable = (id: string) =>
   [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 10000;
 
+/** Google renvoie des « <br> » dans certains avis : on les rend comme des retours à la ligne. */
+const sansBalises = (texte: string) => texte.replace(/<br\s*\/?>/gi, '\n');
+
 function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string): JeuEtablissement {
   const id = fiche.etablissement_id;
   const rapports = donnees.rapports
@@ -206,7 +209,7 @@ function construireJeu(fiche: EtablissementBrut, donnees: Brut, defaut: string):
       client_id: `AV-${String(CLOUD ? numeroStable(a.review_id) : i + 1).padStart(4, '0')}`,
       etablissement_id: id,
       note_google: a.note ?? 0,
-      texte: a.texte,
+      texte: sansBalises(a.texte),
       sentiment: SENTIMENTS[a.sentiment],
       score: a.confiance,
       themes: a.themes.map((t) => t.libelle),

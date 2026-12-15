@@ -18,8 +18,8 @@ resource "google_project_iam_member" "web" {
   member  = google_service_account.web.member
 }
 
-# dataEditor : corrections + tables de transit du MERGE (fusionner). Pas d'accès
-# aux secrets ni à Gemini ; le compte ne lance que le job wmb-boucle.
+# dataEditor : corrections + tables de transit du MERGE (fusionner). Un seul secret
+# lisible, le code d'accès du gérant ; pas d'accès à Gemini.
 resource "google_bigquery_dataset_iam_member" "web" {
   dataset_id = google_bigquery_dataset.wmb.dataset_id
   role       = "roles/bigquery.dataEditor"

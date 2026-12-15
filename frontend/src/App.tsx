@@ -6,13 +6,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   MessageSquare,
-  ThumbsUp,
-  ThumbsDown,
-  HelpCircle,
-  BarChart3,
   Bot,
   LayoutDashboard,
-  Layers,
   BrainCircuit,
   X,
 } from 'lucide-react';
@@ -36,7 +31,7 @@ import {
   semaineParDefaut,
 } from './data/donnees';
 import { apiService } from './services/api';
-import { boucle, EtatBoucle } from './services/boucle';
+import { boucle, EtatBoucle, session } from './services/boucle';
 import { Humeur } from './types';
 import { ApprentissagePanel } from './components/ApprentissagePanel';
 import { AjoutRestaurantModal } from './components/AjoutRestaurantModal';
@@ -54,6 +49,8 @@ import { NotificationToast, NotificationToastData } from './components/Notificat
 import { AuthModal } from './components/AuthModal';
 import { HumeursPanel } from './components/HumeursPanel';
 import { SyntheseCard } from './components/SyntheseCard';
+
+const fr = (x: number | null | undefined) => (x == null ? '—' : String(x).replace('.', ','));
 
 export default function App() {
   // Navigation & selection state
@@ -85,8 +82,18 @@ export default function App() {
     : '—';
   const semaines = jeu(selectedBusinessId)?.semaines ?? [];
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [userEmail, setUserEmail] = useState<string>('gerant@watchmybusiness.fr');
+  // Accès gérant : sans lui, on consulte seulement. `apresConnexion` : action demandée avant le code.
+  const [connecte, setConnecte] = useState(!CLOUD);
+  const [connexionOuverte, setConnexionOuverte] = useState(false);
+  const apresConnexion = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    session.etat().then((e) => setConnecte(e.connecte)).catch(() => setConnecte(!CLOUD));
+  }, []);
+  const exigerConnexion = (suite: () => void) => {
+    if (connecte) return suite();
+    apresConnexion.current = suite;
+    setConnexionOuverte(true);
+  };
   const [mobileTab, setMobileTab] = useState<'dashboard' | 'reviews' | 'watchy'>('dashboard');
 
   // Loaded data state
@@ -144,7 +151,7 @@ export default function App() {
               ? { ton: 'ok', texte: `Nouvelle version en service : ${d.version}. ${d.apprises_apres == null
                 ? `${d.nb_corrections} corrections utilisées`
                 : `${d.apprises_apres} corrections sur ${d.nb_corrections} apprises (${d.apprises_avant} avant)`} ; tous les avis ont été reclassés.` }
-              : { ton: 'alerte', texte: `Version refusée par le garde-fou : ${d.raison ?? 'la validation recule'}.` });
+              : { ton: 'info', texte: 'Réentraînement terminé : la nouvelle version était moins bonne, le modèle actuel reste en service. Votre correction est conservée.' });
           }
         }
       } catch {
@@ -185,7 +192,7 @@ export default function App() {
         const lb = await apiService.getLeaderboard(selectedCategory);
         setLeaderboard(lb);
         const tous = await Promise.all(lb.map((e) =>
-          apiService.getAvis(e.business.id, jeu(e.business.id)!.semaines[0].id)));
+          apiService.getAvis(e.business.id, semaineParDefaut(e.business.id)!)));
         setReviews(tous.flatMap((r) => r.avis));
         setReport(null);
         setHistoricalTrends([]);
@@ -301,7 +308,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-all duration-300 ${
+      className={`min-h-dvh flex flex-col font-sans ${
         isWatchyOpen && report ? 'lg:pr-[400px]' : '' // place du panneau Watchy, barre du haut comprise
       }`}
     >
@@ -313,13 +320,20 @@ export default function App() {
       />
 
       {/* Authentication Modal */}
-      <AuthModal
-        isOpen={!isAuthenticated}
-        onLogin={(email) => {
-          setUserEmail(email);
-          setIsAuthenticated(true);
-        }}
-      />
+      {connexionOuverte && (
+        <AuthModal
+          onClose={() => {
+            apresConnexion.current = null;
+            setConnexionOuverte(false);
+          }}
+          onConnecte={() => {
+            setConnecte(true);
+            setConnexionOuverte(false);
+            apresConnexion.current?.();
+            apresConnexion.current = null;
+          }}
+        />
+      )}
 
       {/* Annonces de la boucle d'apprentissage */}
       {annonce && (
@@ -330,7 +344,7 @@ export default function App() {
               ? 'bg-emerald-50 border-emerald-300 text-emerald-950 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-100'
               : annonce.ton === 'alerte'
               ? 'bg-rose-50 border-rose-300 text-rose-950 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-100'
-              : 'bg-indigo-50 border-indigo-300 text-indigo-950 dark:bg-indigo-950 dark:border-indigo-800 dark:text-indigo-100'
+              : 'bg-marque-50 border-marque-300 text-marque-950 dark:bg-marque-950 dark:border-marque-800 dark:text-marque-100'
           }`}
         >
           <BrainCircuit className="w-5 h-5 shrink-0 mt-0.5" />
@@ -376,14 +390,18 @@ export default function App() {
           setActiveThemeFilter(null);
         }}
         weeks={semaines}
-        onAddBusiness={apiOk ? () => setAjoutOuvert(true) : undefined}
+        onAddBusiness={apiOk ? () => exigerConnexion(() => setAjoutOuvert(true)) : undefined}
         moteur={moteur}
         onSelectMoteur={CLOUD ? setMoteur : undefined}
         lastCollectTime={lastCollectTime}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-        userEmail={userEmail}
-        onLogout={() => setIsAuthenticated(false)}
+        connecte={connecte}
+        onConnexion={CLOUD ? () => exigerConnexion(() => {}) : undefined}
+        onDeconnexion={async () => {
+          await session.fermer();
+          setConnecte(false);
+        }}
       />
 
       {/* Main Workspace Layout */}
@@ -397,9 +415,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileTab('dashboard')}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'dashboard'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                  ? 'bg-marque-800 text-white dark:bg-marque-600'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -409,9 +427,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMobileTab('reviews')}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'reviews'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                  ? 'bg-marque-800 text-white dark:bg-marque-600'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -424,13 +442,13 @@ export default function App() {
                 setMobileTab('watchy');
                 setIsWatchyOpen(true);
               }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'watchy'
-                  ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                  ? 'bg-marque-800 text-white dark:bg-marque-600'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              <Bot className="w-3.5 h-3.5 text-emerald-500" />
+              <Bot className="w-3.5 h-3.5" />
               <span>Watchy IA</span>
             </button>
           </div>
@@ -441,7 +459,6 @@ export default function App() {
               {/* Comparative Leaderboard */}
               <ComparisonTable
                 entries={leaderboard}
-                weekLabel={selectedWeekId}
                 categoryLabel={currentCategory?.label || 'Commerces'}
                 onSelectBusiness={(bizId) => setSelectedBusinessId(bizId)}
               />
@@ -464,12 +481,20 @@ export default function App() {
                 }`}
               >
                 {enCollecte && (
-                  <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100 p-6">
-                    <div className="font-extrabold animate-pulse">Collecte et analyse en cours…</div>
+                  <div role="status" className="rounded-2xl border border-marque-200 bg-marque-50 text-marque-950 dark:border-marque-800 dark:bg-marque-950 dark:text-marque-100 p-6">
+                    <div className="font-titre text-lg font-bold">Collecte et analyse en cours…</div>
                     <p className="text-sm mt-1">
                       Les avis Google de {businessDisplayName} sont récupérés puis classés par notre modèle.
-                      Le tableau se remplira tout seul, en quelques minutes.
+                      Comptez 2 à 3 minutes. Il n’y a rien à faire : cette page se remplit toute seule.
                     </p>
+                  </div>
+                )}
+
+                {!report && isLoading && !enCollecte && (
+                  <div aria-busy="true" aria-label="Chargement du rapport" className="space-y-6 animate-pulse">
+                    <div className="h-24 max-w-lg rounded-2xl bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-44 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-72 rounded-2xl bg-slate-200 dark:bg-slate-800" />
                   </div>
                 )}
 
@@ -480,80 +505,49 @@ export default function App() {
                     dates={`Du ${report.debut} au ${report.fin}`}
                     businessName={businessDisplayName}
                     meteo={report.meteo}
-                    meteoLibelle={report.meteo_libelle}
                     variationPts={report.variation_pts}
-                    tendance={report.tendance}
                     nbAvis={report.nb_avis}
                     sources={currentBusiness?.synthetique ? 'avis générés pour la démo' : 'Google Maps et TripAdvisor'}
-                    analysePar={moteur === 'gemini' ? 'Gemini' : 'notre modèle NLP'}
+                    analysePar={moteur === 'gemini' ? 'Gemini' : `notre modèle NLP (confiance moyenne ${Math.round(report.score_confiance_moyen * 100)} %)`}
                   />
                 )}
 
                 {/* 2. 4 KPI Cards */}
                 {report && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* KPI 1: Total reviews analyzed */}
+                  <div className="grid grid-cols-2 xl:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
                     <KpiCard
-                      title="Avis analysés"
-                      value={report.nb_avis}
-                      subtitle={`Note moyenne ${report.note_moyenne != null ? String(report.note_moyenne).replace('.', ',') : '—'} / 5`}
-                      badge={{
-                        text: `Confiance du modèle : ${Math.round(
-                          report.score_confiance_moyen * 100
-                        )}%`,
-                        variant: 'info',
-                      }}
-                      sparklineData={sparklineAvis}
-                      color="indigo"
-                      icon={MessageSquare}
-                    />
-
-                    {/* KPI 2: % Positifs */}
-                    <KpiCard
-                      title="Avis Positifs"
-                      value={`${String(report.pct_positifs).replace('.', ',')}%`}
+                      title="Avis positifs"
+                      value={`${fr(report.pct_positifs)} %`}
                       subtitle={`${report.repartition.POSITIVE} avis favorables`}
-                      badge={{
-                        text:
-                          report.variation_pts !== null
-                            ? `${report.variation_pts > 0 ? '+' : ''}${String(report.variation_pts).replace('.', ',')} pts vs préc.`
-                            : 'Stable',
-                        variant: 'positive',
-                      }}
+                      note={report.variation_pts !== null
+                        ? `${report.variation_pts > 0 ? '+' : ''}${fr(report.variation_pts)} pts depuis le rapport précédent`
+                        : 'Pas de semaine à comparer'}
                       sparklineData={sparklinePositifs}
-                      color="emerald"
-                      icon={ThumbsUp}
+                      ton="positif"
                     />
-
-                    {/* KPI 3: % Négatifs */}
                     <KpiCard
-                      title="Avis Négatifs"
-                      value={`${String(report.pct_negatifs).replace('.', ',')}%`}
+                      title="Avis négatifs"
+                      value={`${fr(report.pct_negatifs)} %`}
                       subtitle={`${report.repartition.NEGATIVE} avis défavorables`}
-                      badge={{
-                        text:
-                          report.pct_negatifs > 25
-                            ? 'Point d effort élevé'
-                            : 'Niveau modéré',
-                        variant: 'negative',
-                      }}
+                      note={report.pct_negatifs > 25 ? 'Plus d’un quart des avis : à traiter' : 'Sous le seuil d’alerte de 25 %'}
                       sparklineData={sparklineNegatifs}
-                      color="coral"
-                      icon={ThumbsDown}
+                      ton="negatif"
                     />
-
-                    {/* KPI 4: % Neutres & Mitigés */}
                     <KpiCard
-                      title="Neutres & mitigés"
-                      value={`${String(report.pct_neutres_mitiges).replace('.', ',')}%`}
-                      subtitle={`${report.repartition.NEUTRAL + report.repartition.MIXED} avis nuancés`}
-                      badge={{
-                        text: `${report.repartition.MIXED} mitigés / ${report.repartition.NEUTRAL} neutres`,
-                        variant: 'neutral',
-                      }}
+                      title="Neutres et mitigés"
+                      value={`${fr(report.pct_neutres_mitiges)} %`}
+                      subtitle={`${report.repartition.MIXED} mitigés, ${report.repartition.NEUTRAL} neutres`}
+                      note="Ni vraiment contents, ni vraiment déçus"
                       sparklineData={sparklineNeutres}
-                      color="amber"
-                      icon={HelpCircle}
+                      ton="mitige"
+                    />
+                    <KpiCard
+                      title="Note moyenne"
+                      value={fr(report.note_moyenne)}
+                      subtitle={`sur 5, pour ${report.nb_avis} avis`}
+                      note="Courbe : nombre d’avis par semaine"
+                      sparklineData={sparklineAvis}
+                      ton="marque"
                     />
                   </div>
                 )}
@@ -581,28 +575,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Boucle d'apprentissage : corrections → réentraînement → nouvelle version */}
-                <ApprentissagePanel
-                  etat={etatBoucle}
-                  apiDisponible={apiOk}
-                  business={currentBusiness}
-                  occupe={occupe}
-                  onReentrainer={() => action(() => boucle.reentrainer(), 'Réentraînement lancé : le tableau se mettra à jour tout seul.')}
-                  onSimuler={() => action(
-                    async () => {
-                      const r = await boucle.simuler(selectedBusinessId, 10);
-                      if (!r.corriges) throw new Error('Aucune erreur du modèle à corriger sur ce restaurant.');
-                    },
-                    '10 avis corrigés (réponse connue des avis générés).',
-                  )}
-                  onReinitialiser={CLOUD ? undefined : () => {
-                    if (window.confirm('Revenir au modèle de base ? Les corrections et les versions réentraînées seront effacées.')) {
-                      dernierNumero.current = null;
-                      action(() => boucle.reinitialiser(), 'Modèle de base remis en service.');
-                    }
-                  }}
-                />
-
                 {/* 3. Sentiment Donut & Daily Volume Chart */}
                 {report && (
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -619,10 +591,10 @@ export default function App() {
                 )}
 
                 {/* 4. Weekly Trend Evolution Chart (with strict gap handling) */}
-                <WeeklyTrendChart
+                {!enCollecte && <WeeklyTrendChart
                   data={historicalTrends}
                   currentWeekId={selectedWeekId}
-                />
+                />}
 
                 {/* 5. Two Theme Columns: "Ce qui a posé problème" & "Ce qui a bien fonctionné" */}
                 {report && (
@@ -644,13 +616,35 @@ export default function App() {
                     />
                   </div>
                 )}
+
+                {/* Boucle d'apprentissage : corrections → réentraînement → nouvelle version */}
+                {!enCollecte && <ApprentissagePanel
+                  etat={etatBoucle}
+                  apiDisponible={apiOk}
+                  business={currentBusiness}
+                  occupe={occupe}
+                  onReentrainer={() => exigerConnexion(() => action(() => boucle.reentrainer(), 'Réentraînement lancé : le tableau se mettra à jour tout seul.'))}
+                  onSimuler={() => action(
+                    async () => {
+                      const r = await boucle.simuler(selectedBusinessId, 10);
+                      if (!r.corriges) throw new Error('Aucune erreur du modèle à corriger sur ce restaurant.');
+                    },
+                    '10 avis corrigés (réponse connue des avis générés).',
+                  )}
+                  onReinitialiser={CLOUD ? undefined : () => {
+                    if (window.confirm('Revenir au modèle de base ? Les corrections et les versions réentraînées seront effacées.')) {
+                      dernierNumero.current = null;
+                      action(() => boucle.reinitialiser(), 'Modèle de base remis en service.');
+                    }
+                  }}
+                />}
               </div>
 
               {/* Review Feed */}
               <div
                 id="flux-avis"
                 className={`scroll-mt-24 ${
-                  mobileTab === 'dashboard' || mobileTab === 'watchy' ? 'hidden lg:block' : 'block'
+                  enCollecte ? 'hidden' : mobileTab === 'dashboard' || mobileTab === 'watchy' ? 'hidden lg:block' : 'block'
                 }`}
               >
                 <ReviewFeed
@@ -661,7 +655,7 @@ export default function App() {
                   onRespondWithWatchy={handleRespondWithWatchy}
                   onlyToVerify={onlyToVerify}
                   onToggleOnlyToVerify={() => setOnlyToVerify(!onlyToVerify)}
-                  onCorriger={apiOk && moteur === 'maison' ? corriger : undefined}
+                  onCorriger={apiOk && connecte && moteur === 'maison' ? corriger : undefined}
                 />
               </div>
             </>
@@ -688,13 +682,13 @@ export default function App() {
       </div>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xs py-4 text-center text-xs text-slate-600 dark:text-slate-400">
+      <footer className="mt-auto border-t border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60  py-4 text-center text-xs text-slate-600 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-slate-800 dark:text-slate-200">WatchMyBusiness</span>
+            <span className="font-semibold text-slate-800 dark:text-slate-200">WatchMyBusiness</span>
             <span>• Satisfaction client, semaine après semaine</span>
           </div>
-          <div className="flex items-center gap-4 text-[11px] text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
             <span>Analyse : {moteur === 'gemini' ? 'Gemini' : `notre modèle NLP ${MODELE.version}`}</span>
             <span>•</span>
             <span>{currentBusiness?.synthetique ? 'Avis générés (démo)' : 'Collecte : Apify'}</span>

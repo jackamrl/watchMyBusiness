@@ -36,10 +36,10 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
       }
     : isPos
     ? {
-        border: 'border-emerald-400 dark:border-emerald-700',
-        bg: 'bg-emerald-50/95 dark:bg-emerald-950/90 text-emerald-950 dark:text-emerald-100',
+        border: 'border-marque-400 dark:border-marque-700',
+        bg: 'bg-marque-50/95 dark:bg-marque-950/90 text-marque-950 dark:text-marque-100',
         icon: CheckCircle,
-        iconColor: 'text-emerald-600',
+        iconColor: 'text-marque-700',
         label: 'Nouvel avis positif',
       }
     : {
@@ -55,19 +55,19 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
   return (
     <aside
       aria-label="Notification d'avis"
-      className={`fixed top-20 right-4 z-50 max-w-sm rounded-2xl p-3.5 border shadow-xl backdrop-blur-md transition-all duration-300 animate-in slide-in-from-top-6 ${config.border} ${config.bg}`}
+      className={`fixed top-20 right-4 z-50 max-w-sm rounded-2xl p-3.5 border shadow-xl backdrop-blur-md transition duration-300 animate-in slide-in-from-top-6 ${config.border} ${config.bg}`}
     >
       <div className="flex items-start gap-3">
         <ToastIcon className={`w-5 h-5 shrink-0 mt-0.5 ${config.iconColor}`} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold uppercase tracking-wide">
+            <span className="text-xs font-bold uppercase tracking-wide">
               {config.label}
             </span>
             <button
               type="button"
               onClick={onDismiss}
-              className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+              className="text-slate-500 hover:text-slate-600 p-0.5 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -78,7 +78,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
           </p>
 
           <div className="flex items-center justify-between gap-2 mt-2 pt-1 border-t border-slate-200/50 dark:border-slate-700/50">
-            <span className="text-[10px] font-mono text-slate-500">
+            <span className="text-[11px] font-mono text-slate-500">
               ID: {toast.clientId}
             </span>
             <button
@@ -87,7 +87,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({
                 onViewReview(toast.clientId);
                 onDismiss();
               }}
-              className="text-xs font-bold underline hover:opacity-80 cursor-pointer"
+              className="text-xs font-semibold underline hover:opacity-80 cursor-pointer"
             >
               Afficher l&apos;avis
             </button>

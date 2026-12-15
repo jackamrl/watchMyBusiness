@@ -9,8 +9,10 @@ from watchmybusiness import web  # noqa: E402
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "projet-test")
+    (tmp_path / "index.html").write_text("<title>WatchMyBusiness</title>", encoding="utf-8")
+    monkeypatch.setattr(web, "STATIQUE", tmp_path)
     web._cache.clear()
     return TestClient(web.creer_application())
 
@@ -19,6 +21,18 @@ def test_page_servie(client):
     reponse = client.get("/")
     assert reponse.status_code == 200
     assert "WatchMyBusiness" in reponse.text
+
+
+def test_ancienne_adresse_redirigee(client):
+    for chemin in ("/watchy", "/watchy/", "/watchy/index.html"):
+        reponse = client.get(chemin, follow_redirects=False)
+        assert (reponse.status_code, reponse.headers["location"]) == (307, "/")
+
+
+def test_api_sans_front(monkeypatch, tmp_path):
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "projet-test")
+    monkeypatch.setattr(web, "STATIQUE", tmp_path / "absent")
+    assert TestClient(web.creer_application()).get("/api/sante").status_code == 200
 
 
 def test_sentiment_inconnu_refuse(client):

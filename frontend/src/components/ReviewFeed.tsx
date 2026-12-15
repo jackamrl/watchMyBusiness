@@ -113,11 +113,11 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-              Flux des avis
+            <MessageSquare className="w-5 h-5 text-marque-700 dark:text-marque-400" />
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+              Les avis de la semaine
             </h2>
-            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
               {filteredReviews.length} avis
             </span>
           </div>
@@ -131,7 +131,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
           {/* Smart Search Input with Interactive Topic Selector */}
           <div className="relative min-w-[260px] sm:min-w-[320px] flex-1 sm:flex-initial" ref={topicMenuRef}>
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-500 absolute left-3 pointer-events-none" />
               <input
                 ref={inputRef}
                 type="text"
@@ -139,7 +139,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => setIsTopicMenuOpen(true)}
                 placeholder="Rechercher livraison, propreté, attente..."
-                className="w-full pl-9 pr-24 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                className="w-full pl-9 pr-24 py-1.5 text-xs sm:text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-marque-500/40"
               />
 
               {/* Action buttons inside the right side of the search input */}
@@ -153,7 +153,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                     }}
                     title="Effacer la recherche"
                     aria-label="Effacer la recherche"
-                    className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition cursor-pointer"
+                    className="p-1 rounded-md text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-700 transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -166,9 +166,9 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                   aria-expanded={isTopicMenuOpen}
                   title="Choisir ce que vous voulez chercher"
                   aria-label="Choisir un thème de recherche"
-                  className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                     isTopicMenuOpen
-                      ? 'bg-slate-900 text-white dark:bg-emerald-600'
+                      ? 'bg-marque-800 text-white dark:bg-marque-600'
                       : 'bg-white dark:bg-slate-700/80 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -183,21 +183,21 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
               <div
                 role="listbox"
                 aria-label="Thèmes de recherche"
-                className="absolute z-50 left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xl p-3 animate-in fade-in zoom-in-95 duration-150 max-h-[380px] overflow-y-auto"
+                className="absolute z-50 left-0 right-0 mt-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xl p-3 animate-in fade-in zoom-in-95 duration-150 max-h-[380px] overflow-y-auto"
               >
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-500" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-marque-500" />
                     Choisir un sujet de recherche
                   </span>
-                  <span className="text-[10px] text-slate-600 dark:text-slate-400">
+                  <span className="text-[11px] text-slate-600 dark:text-slate-400">
                     Cliquez pour filtrer
                   </span>
                 </div>
 
                 {/* Frequent presets */}
                 <div className="space-y-1">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 px-1 py-0.5">
+                  <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 px-1 py-0.5">
                     Sujets fréquents (PME &amp; commerces)
                   </div>
                   {COMMON_SEARCH_TOPICS.map((topic) => {
@@ -209,23 +209,22 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                         onClick={() => handleSelectTopic(topic)}
                         className={`w-full text-left p-2 rounded-xl flex items-center justify-between transition cursor-pointer ${
                           isSelected
-                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
+                            ? 'bg-marque-50 dark:bg-marque-950/40 text-marque-900 dark:text-marque-200 border border-marque-200 dark:border-marque-800'
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <span className="text-base leading-none">{topic.icon}</span>
                           <div>
-                            <div className="text-xs font-bold leading-tight flex items-center gap-1.5">
+                            <div className="text-xs font-semibold leading-tight flex items-center gap-1.5">
                               <span>{topic.label}</span>
-                              {isSelected && <span className="text-[9px] font-extrabold text-emerald-600">Actif</span>}
+                              {isSelected && <span className="text-[11px] font-bold text-marque-700">Actif</span>}
                             </div>
-                            <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400">
                               {topic.description}
                             </div>
                           </div>
                         </div>
-                        {isSelected && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                        {isSelected && <Check className="w-4 h-4 text-marque-700 dark:text-marque-400 shrink-0" />}
                       </button>
                     );
                   })}
@@ -234,8 +233,8 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                 {/* Themes detected in reviews this week */}
                 {detectedThemes.length > 0 && (
                   <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 px-1 py-0.5 mb-1 flex items-center gap-1">
-                      <Tag className="w-3 h-3 text-indigo-500" />
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 px-1 py-0.5 mb-1 flex items-center gap-1">
+                      <Tag className="w-3 h-3 text-marque-500" />
                       Thèmes détectés cette semaine ({detectedThemes.length})
                     </div>
                     <div className="flex flex-wrap gap-1.5 p-1">
@@ -248,12 +247,12 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                             onClick={() => handleSelectDetectedTheme(dt.theme)}
                             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                               isSelected
-                                ? 'bg-indigo-600 text-white shadow-xs'
+                                ? 'bg-marque-600 text-white shadow-xs'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                             }`}
                           >
                             <span>#{dt.theme}</span>
-                            <span className={`text-[10px] px-1 py-0.2 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
+                            <span className={`text-[11px] px-1 py-0.2 rounded-full ${isSelected ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}`}>
                               {dt.count}
                             </span>
                           </button>
@@ -268,7 +267,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
 
           {/* Sort Selector */}
           <div className="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs">
-            <ArrowDownWideNarrow className="w-3.5 h-3.5 text-slate-400" />
+            <ArrowDownWideNarrow className="w-3.5 h-3.5 text-slate-500" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
@@ -285,8 +284,8 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
 
       {/* Direct Search Topic Chips (One-click selection bar: Livraison, Propreté, etc.) */}
       <div className="flex items-center gap-1.5 overflow-x-auto py-2 scrollbar-none no-scrollbar border-b border-slate-100 dark:border-slate-800">
-        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 shrink-0 flex items-center gap-1 mr-1">
-          <Tag className="w-3 h-3 text-emerald-600" />
+        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400 shrink-0 flex items-center gap-1 mr-1">
+          <Tag className="w-3 h-3 text-marque-700" />
           Recherche directe :
         </span>
 
@@ -299,11 +298,10 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
               onClick={() => handleSelectTopic(topic)}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition cursor-pointer select-none ${
                 isSelected
-                  ? 'bg-emerald-600 text-white shadow-xs font-bold ring-2 ring-emerald-500/30'
+                  ? 'bg-marque-700 text-white shadow-xs font-semibold ring-2 ring-marque-500/30'
                   : 'bg-slate-100/90 text-slate-700 hover:bg-slate-200/90 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700'
               }`}
             >
-              <span>{topic.icon}</span>
               <span>{topic.label}</span>
               {isSelected && <Check className="w-3 h-3 ml-0.5" />}
             </button>
@@ -321,15 +319,15 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSelectedSentiment(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
                   isSelected
-                    ? 'bg-slate-900 text-white dark:bg-emerald-600 dark:text-white shadow-xs'
+                    ? 'bg-marque-800 text-white dark:bg-marque-600 dark:text-white shadow-xs'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  className={`text-[11px] px-1.5 py-0.2 rounded-full ${
                     isSelected
                       ? 'bg-white/20 text-white'
                       : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-400'
@@ -345,14 +343,14 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
               type="button"
               onClick={onToggleOnlyToVerify}
               title="Avis sur lesquels le modèle hésite (confiance sous son seuil)"
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
                 onlyToVerify
-                  ? 'bg-violet-600 text-white shadow-xs'
-                  : 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/60 dark:text-violet-300'
+                  ? 'bg-marque-600 text-white shadow-xs'
+                  : 'bg-marque-50 text-marque-700 hover:bg-marque-100 dark:bg-marque-950/60 dark:text-marque-300'
               }`}
             >
               <span>À vérifier</span>
-              <span className={`text-[10px] px-1.5 rounded-full ${onlyToVerify ? 'bg-white/20' : 'bg-violet-100 dark:bg-violet-900'}`}>
+              <span className={`text-[11px] px-1.5 rounded-full ${onlyToVerify ? 'bg-white/20' : 'bg-marque-100 dark:bg-marque-900'}`}>
                 {reviews.filter((r) => r.a_verifier).length}
               </span>
             </button>
@@ -362,12 +360,12 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
         {/* Active Search & Active Theme Indicators */}
         <div className="flex flex-wrap items-center gap-2">
           {searchQuery && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-marque-50 dark:bg-marque-950/60 border border-marque-200 dark:border-marque-800 text-xs font-semibold text-marque-800 dark:text-marque-300">
               <span>Recherche : <strong>« {searchQuery} »</strong> ({filteredReviews.length} avis)</span>
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="p-0.5 hover:bg-emerald-200/60 dark:hover:bg-emerald-900 rounded-md cursor-pointer transition"
+                className="p-0.5 hover:bg-marque-200/60 dark:hover:bg-marque-900 rounded-md cursor-pointer transition"
                 title="Effacer la recherche"
               >
                 <X className="w-3.5 h-3.5" />
@@ -376,12 +374,12 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
           )}
 
           {activeThemeFilter && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-marque-50 dark:bg-marque-950/60 border border-marque-200 dark:border-marque-800 text-xs font-semibold text-marque-700 dark:text-marque-300">
               <span>Filtre thème : <strong>#{activeThemeFilter}</strong></span>
               <button
                 type="button"
                 onClick={onClearThemeFilter}
-                className="p-0.5 hover:bg-indigo-200/60 dark:hover:bg-indigo-900 rounded-md cursor-pointer transition"
+                className="p-0.5 hover:bg-marque-200/60 dark:hover:bg-marque-900 rounded-md cursor-pointer transition"
                 title="Supprimer le filtre de thème"
               >
                 <X className="w-3.5 h-3.5" />
@@ -406,7 +404,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
 
         {filteredReviews.length === 0 && (
           <div className="py-12 text-center bg-slate-50/50 dark:bg-slate-800/30 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-            <SlidersHorizontal className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-60" />
+            <SlidersHorizontal className="w-8 h-8 text-slate-500 mx-auto mb-2 opacity-60" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
               Aucun avis ne correspond à {searchQuery ? `« ${searchQuery} »` : 'vos filtres'}
             </p>
@@ -420,7 +418,7 @@ export const ReviewFeed: React.FC<ReviewFeedProps> = ({
                 setSearchQuery('');
                 onClearThemeFilter();
               }}
-              className="mt-3 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-slate-900 text-white dark:bg-emerald-600 hover:opacity-90 cursor-pointer"
+              className="mt-3 px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-marque-800 text-white dark:bg-marque-600 hover:opacity-90 cursor-pointer"
             >
               Réinitialiser tous les filtres
             </button>

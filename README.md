@@ -20,8 +20,7 @@ Depuis le site      nouvel établissement ─▶ wmb-collecte ciblé : collecte,
                     correction d'un avis ─▶ wmb-boucle : réentraînement, puis garde-fou
 ```
 
-Le service public `wmb-web` sert le tableau de bord complet sur `/watchy/`, une page simple
-sur `/` et l'API sur `/api/`.
+Le service public `wmb-web` sert le tableau de bord sur `/` et l'API sur `/api/`.
 
 ## Structure du dépôt
 
@@ -32,7 +31,7 @@ app/watchmybusiness/     image Docker unique (jobs + service web)
   rapport.py, courriel.py  rapport du lundi et e-mails
   onboarding.py          création d'un établissement depuis le site
   boucle_cloud.py        corrections du gérant et réentraînement
-  web.py, static/        API et page simple
+  web.py                 API et service du tableau de bord
 nlp/                     entraînement, évaluation, démo locale, Watchy (python -m nlp …)
 frontend/                tableau de bord React (démo locale et cloud)
 terraform/               toute l'infrastructure GCP
@@ -86,6 +85,11 @@ terraform -chdir=terraform output tableau_de_bord                 # URL du table
 Maps. Le tableau se remplit en 2 à 3 minutes et le gérant reçoit son premier rapport si son
 e-mail est renseigné. Limite : 8 établissements actifs (`MAX_ETABLISSEMENTS`), car le site est
 public et chaque création déclenche une collecte payante.
+
+**Accès gérant** : créer un établissement, corriger un avis ou réentraîner demande un code, rangé
+dans le secret `code-gerant` ; la consultation reste publique. Lire le code :
+`gcloud secrets versions access latest --secret code-gerant`. Ajouter une version le change et
+déconnecte tout le monde en une minute.
 
 **Rattraper un trou de collecte** (plafonné à 400 avis) :
 `gcloud run jobs execute wmb-collecte --region europe-west1 --wait --update-env-vars ETABLISSEMENT_ID=as-du-fallafel,MAX_AVIS=400`
