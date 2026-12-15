@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrainCircuit, Loader2, RotateCcw, Sparkles, Wand2, CheckCircle2, XCircle } from 'lucide-react';
+import { BrainCircuit, Loader2, RotateCcw, Sparkles, Wand2, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { Business } from '../types';
 import { EtatBoucle } from '../services/boucle';
 
@@ -96,9 +96,9 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
             </div>
           ) : d ? (
             <>
-              <div className={`flex items-center gap-1.5 mt-1 text-sm font-bold ${d.accepte ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
-                {d.accepte ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
-                {!d.accepte ? 'Version refusée' : d.version === etat.version ? `${d.version} en service` : `${d.version} acceptée, remplacée depuis`}
+              <div className={`flex items-center gap-1.5 mt-1 text-sm font-bold ${d.accepte ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'}`}>
+                {d.accepte ? <CheckCircle2 className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+                {!d.accepte ? 'Modèle actuel conservé' : d.version === etat.version ? `${d.version} en service` : `${d.version} acceptée, remplacée depuis`}
               </div>
               <div className="text-xs text-slate-700 dark:text-slate-300 mt-1 leading-relaxed">
                 {d.apprises_apres == null
@@ -109,7 +109,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
                 humeur {f1(d.validation_avant?.f1_humeur)} → {f1(d.validation_apres?.f1_humeur)}
                 <br />
                 <span className="text-slate-500">{d.duree_s} s</span>
-                {d.raison && <span className="block text-rose-700 dark:text-rose-400">{d.raison}</span>}
+                {!d.accepte && <span className="block">La version réentraînée était moins bonne : elle n’a pas été mise en service.</span>}
               </div>
             </>
           ) : (
@@ -117,7 +117,7 @@ export const ApprentissagePanel: React.FC<ApprentissagePanelProps> = ({
               Pas encore de réentraînement : corrigez des avis depuis le fil.
             </div>
           )}
-          {etat.erreur && <div className="text-xs text-rose-700 mt-1">Erreur : {etat.erreur}</div>}
+          {etat.erreur && etat.erreur !== d?.raison && <div className="text-xs text-rose-700 mt-1">Erreur : {etat.erreur}</div>}
         </div>
 
         {/* Qualité sur les avis générés (vérité connue) */}

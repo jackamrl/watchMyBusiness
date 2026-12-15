@@ -141,7 +141,7 @@ export default function App() {
               ? { ton: 'ok', texte: `Nouvelle version en service : ${d.version}. ${d.apprises_apres == null
                 ? `${d.nb_corrections} corrections utilisées`
                 : `${d.apprises_apres} corrections sur ${d.nb_corrections} apprises (${d.apprises_avant} avant)`} ; tous les avis ont été reclassés.` }
-              : { ton: 'alerte', texte: `Version refusée par le garde-fou : ${d.raison ?? 'la validation recule'}.` });
+              : { ton: 'info', texte: 'Réentraînement terminé : la nouvelle version était moins bonne, le modèle actuel reste en service. Votre correction est conservée.' });
           }
         }
       } catch {
@@ -464,7 +464,7 @@ export default function App() {
                     <div className="font-titre text-lg font-bold">Collecte et analyse en cours…</div>
                     <p className="text-sm mt-1">
                       Les avis Google de {businessDisplayName} sont récupérés puis classés par notre modèle.
-                      Le tableau se remplira tout seul, en quelques minutes.
+                      Comptez 2 à 3 minutes. Il n’y a rien à faire : cette page se remplit toute seule.
                     </p>
                   </div>
                 )}
@@ -570,10 +570,10 @@ export default function App() {
                 )}
 
                 {/* 4. Weekly Trend Evolution Chart (with strict gap handling) */}
-                <WeeklyTrendChart
+                {!enCollecte && <WeeklyTrendChart
                   data={historicalTrends}
                   currentWeekId={selectedWeekId}
-                />
+                />}
 
                 {/* 5. Two Theme Columns: "Ce qui a posé problème" & "Ce qui a bien fonctionné" */}
                 {report && (
@@ -597,7 +597,7 @@ export default function App() {
                 )}
 
                 {/* Boucle d'apprentissage : corrections → réentraînement → nouvelle version */}
-                <ApprentissagePanel
+                {!enCollecte && <ApprentissagePanel
                   etat={etatBoucle}
                   apiDisponible={apiOk}
                   business={currentBusiness}
@@ -616,14 +616,14 @@ export default function App() {
                       action(() => boucle.reinitialiser(), 'Modèle de base remis en service.');
                     }
                   }}
-                />
+                />}
               </div>
 
               {/* Review Feed */}
               <div
                 id="flux-avis"
                 className={`scroll-mt-24 ${
-                  mobileTab === 'dashboard' || mobileTab === 'watchy' ? 'hidden lg:block' : 'block'
+                  enCollecte ? 'hidden' : mobileTab === 'dashboard' || mobileTab === 'watchy' ? 'hidden lg:block' : 'block'
                 }`}
               >
                 <ReviewFeed
