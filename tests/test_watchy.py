@@ -131,16 +131,17 @@ class FausseComprehension:
 
 
 class FauxGemini:
-    def __init__(self, texte=None, erreur=None):
+    def __init__(self, texte=None, erreur=None, fin="STOP"):
         self.appels = 0
-        self.texte, self.erreur = texte, erreur
+        self.texte, self.erreur, self.fin = texte, erreur, fin
         self.models = SimpleNamespace(generate_content=self._generer)
 
     def _generer(self, **_):
         self.appels += 1
         if self.erreur:
             raise self.erreur
-        return SimpleNamespace(text=self.texte)
+        return SimpleNamespace(text=self.texte, candidates=[
+            SimpleNamespace(finish_reason=SimpleNamespace(name=self.fin))])
 
 
 def test_modele_sur_de_lui_repond_seul_sans_appeler_gemini(tmp_path):
@@ -172,7 +173,7 @@ def test_gemini_en_panne_ou_absent_on_se_replie():
         "la queue ?", faits())
     assert r["moteur"] == "maison" and r["texte"].startswith("Je ne suis pas certain")
     r = Watchy(FausseComprehension(comprise("autre")), None).repondre("une blague", faits())
-    assert r["moteur"] == "repli" and "Gemini non activé" in r["texte"]
+    assert r["moteur"] == "repli" and "gemini" not in r["texte"].lower()
 
 
 def test_construire_faits_semaine_et_precedente():
@@ -197,7 +198,8 @@ def test_salutation_adapte_la_reponse_a_la_question():
     assert dire("hello").startswith("Bonjour !") and "Chez Test" in dire("hello")
     assert "Très bien" in dire("salut, ça va ?")
     assert dire("merci beaucoup").startswith("Avec plaisir")
-    assert dire("bonne soirée").startswith("Bonne journée")
+    assert dire("bonne soirée").startswith("Bonne soirée")
+    assert dire("bye").startswith("Bonne journée")
     assert dire("ok").startswith("Parfait")
     # semaine sans avis : on salue quand même au lieu de parler des avis
     vide = faits()
@@ -221,3 +223,86 @@ def test_quota_gemini_par_heure():
     w = Watchy(FausseComprehension(comprise("autre", confiance=0.99)), g, quota_gemini=2)
     moteurs = [w.repondre("?", faits())["moteur"] for _ in range(3)]
     assert moteurs == ["gemini", "gemini", "repli"] and g.appels == 2
+
+
+def test_watchy_ne_parle_jamais_de_gemini():
+    aide = Redacteur(faits(), comprise("aide")).repondre()["texte"]
+    assert "gemini" not in aide.lower() and "Je suis Watchy" in aide
+    ok, _, _ = verifier("Selon Gemini, 65 % de vos avis sont positifs.",
+                        faits_pour_gemini(faits()))
+    assert not ok
+    g = FauxGemini("Je suis Gemini, un modèle de Google.")
+    r = Watchy(FausseComprehension(comprise("autre", confiance=0.99)), g).repondre("?", faits())
+    assert r["moteur"] == "repli" and "gemini" not in r["texte"].lower()
+
+
+def test_reponse_gemini_coupee_est_rejetee():
+    g = FauxGemini("Pour la semaine, les indicateurs montrent des points", fin="MAX_TOKENS")
+    r = Watchy(FausseComprehension(comprise("autre", confiance=0.99)), g).repondre("?", faits())
+    assert g.appels == 1 and r["moteur"] == "repli"
+    coupe = "Bonne semaine [[a2]] et [[Ci9DQUlRQUNvZENo"
+    ok, texte, _ = verifier(coupe, faits_pour_gemini(faits()))
+    assert ok and texte == "Bonne semaine [[a2]] et"
+
+
+def test_historique_de_toutes_les_semaines_jusqu_a_la_semaine_affichee():
+    r44 = {**_rapport("2026-W44", 8, 50.0, 3.9), "periode_debut": "2026-10-26"}
+    r45 = _rapport("2026-W45", 10, 65.0, 4.2)
+    r46 = {**_rapport("2026-W46", 9, 70.0, 4.4), "periode_debut": "2026-11-09"}
+    vide = {**_rapport("2026-W43", 0, 0.0, None), "periode_debut": "2026-10-19"}
+    tableau = {"etablissements": [{"etablissement_id": "x", "nom": "X"}],
+               "rapports": [{**r, "etablissement_id": "x"} for r in (r46, vide, r45, r44)],
+               "avis": []}
+    h = watchy.construire_faits(tableau, "x", "2026-W45")["historique"]
+    assert [l["semaine_id"] for l in h] == ["2026-W44", "2026-W45"]  # ni W46, ni semaine vide
+    assert h[0]["themes_negatifs"] == ["Attente (2)"] and h[0]["point_fort"].startswith("Qual")
+    # BigQuery stocke les thèmes en JSON texte
+    bq = {**r44, "top_negatifs": '[{"theme": "prix", "occurrences": 3}]', "top_positifs": None}
+    assert watchy.historique([bq])[0]["themes_negatifs"] == ["prix (3)"]
+
+
+def test_gemini_peut_citer_un_chiffre_de_l_historique():
+    f = {**faits(), "historique": watchy.historique(
+        [{**_rapport("2026-W30", 12, 41.7, 3.6), "periode_debut": "2026-07-20"}])}
+    fj = faits_pour_gemini(f)
+    assert fj["historique_semaines"][0]["semaine_id"] == "2026-W30"
+    assert verifier("En semaine 2026-W30, 41,7 % d'avis positifs.", fj)[0]
+    assert not verifier("En juillet, 47,3 % d'avis positifs.", fj)[0]
+
+
+def test_longue_periode_part_chez_gemini_meme_si_le_modele_se_croit_sur():
+    assert watchy.longue_periode("c'était quoi ma pire semaine ?")
+    assert watchy.longue_periode("Est-ce que ça s'améliore depuis l'été ?")
+    for q in ("comment a été la semaine ?", "depuis la semaine dernière ça va mieux ?",
+              "quel est mon problème n°1 ?", "Résume ma semaine"):
+        assert not watchy.longue_periode(q), q
+    g = FauxGemini("La semaine 2026-W45 est la meilleure, avec 65 % d'avis positifs.")
+    sur = comprise("probleme", confiance=0.99)
+    r = Watchy(FausseComprehension(sur), g).repondre("c'était quoi ma pire semaine ?", faits())
+    assert r["moteur"] == "gemini" and g.appels == 1
+    assert r["comprehension"]["longue_periode"] is True
+
+
+def test_longue_periode_sans_gemini_repond_avec_l_historique():
+    f = {**faits(), "historique": watchy.historique([
+        {**_rapport("2026-W30", 12, 41.7, 3.6), "periode_debut": "2026-07-20"},
+        {**_rapport("2026-W44", 8, 50.0, 3.9), "periode_debut": "2026-10-26"},
+        _rapport("2026-W45", 10, 65.0, 4.2)])}
+    r = Watchy(FausseComprehension(comprise("probleme")), None).repondre(
+        "c'était quoi ma pire semaine ?", f)
+    assert r["moteur"] == "maison"
+    assert "la plus difficile la semaine 2026-W30" in r["texte"]
+    assert "la meilleure est la semaine 2026-W45" in r["texte"]
+
+
+def test_citation_du_probleme_parle_vraiment_du_theme():
+    f = faits()
+    f["semaines"]["courante"]["top_negatifs"][0].update(theme="prix", libelle="Prix")
+    hors_sujet = {**_avis("h1", "NEGATIF", [("prix", "negatif")], confiance=1.0),
+                  "texte": "Shawarma not so much. The food made me a bit sick."}
+    vrai = {**_avis("p1", "NEGATIF", [("prix", "negatif")], confiance=0.7),
+            "texte": "16 balles le sandwich merguez, c'est du vol."}
+    f["avis"]["courante"] = [hors_sujet, vrai]
+    r = Redacteur(f, comprise("probleme")).repondre()
+    assert r["citations"][0] == "p1" and "16 balles" in r["texte"]
+    assert "Shawarma" not in r["texte"]

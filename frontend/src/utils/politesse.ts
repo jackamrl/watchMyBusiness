@@ -36,7 +36,8 @@ function quePolitesse(q: string, listes: string[][]): boolean {
 export function politesse(question: string, businessName: string, weekLabel: string): string | null {
   const q = normaliser(question);
   if (!q) return null;
-  const offre = `le résumé de la ${weekLabel}, le problème n°1, l'avis des clients sur un thème ` +
+  const semaine = /^semaine/i.test(weekLabel) ? weekLabel : `semaine ${weekLabel}`;
+  const offre = `le résumé de la ${semaine}, le problème n°1, l'avis des clients sur un thème ` +
     '(attente, prix, service…) ou la comparaison avec la semaine précédente';
   if (AIDE.some((a) => q === a || q.endsWith(` ${a}`) || q.startsWith(`${a} `))) {
     return `Je suis Watchy, l'assistant de **${businessName}**. Je lis vos avis classés par notre modèle ` +
@@ -44,7 +45,10 @@ export function politesse(question: string, businessName: string, weekLabel: str
   }
   if (!quePolitesse(q, [SALUTS, MERCIS, OKS, BYES])) return null;
   if (MERCIS.some((m) => q.includes(m))) return `Avec plaisir ! Je reste là si vous voulez ${offre}.`;
-  if (BYES.some((m) => q.includes(m))) return 'Bonne journée ! Revenez quand vous voulez faire le point sur vos avis.';
+  if (BYES.some((m) => q.includes(m))) {
+    const fin = q.includes('soiree') ? 'Bonne soirée' : q.includes('nuit') ? 'Bonne nuit' : 'Bonne journée';
+    return `${fin} ! Revenez quand vous voulez faire le point sur vos avis.`;
+  }
   if (OKS.some((m) => q === m || q.startsWith(`${m} `))) return `Parfait ! Une autre question ? Je peux vous donner ${offre}.`;
   const caVa = q.includes('ca va') || q.includes('vas bien') || q.includes('how are you');
   return `Bonjour !${caVa ? ' Très bien, merci.' : ''} Je suis Watchy, l'assistant de **${businessName}**. ` +

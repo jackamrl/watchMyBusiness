@@ -66,14 +66,74 @@ def _normaliser(texte: str) -> str:
     return " ".join("".join(c for c in t if unicodedata.category(c) != "Mn").split())
 
 
+# Questions sur plus de deux semaines : notre modèle ne connaît que « cette semaine » et
+# « la semaine dernière ». Repérées par leurs mots, elles partent toujours chez Gemini
+# (qui reçoit l'historique), même quand le modèle se croit sûr de lui.
+LONGUE_PERIODE = re.compile(
+    r"depuis (?!la semaine|une semaine|lundi|hier|ce matin)|\bmois\b|\btrimestre|\bannee\b"
+    r"|\b\d+ ans\b|\b(l'|cet |en |d'|tout l')ete\b|\bprintemps|\bautomne|\bhiver"
+    r"|\bhistorique|\b(pire|meilleure?|plus mauvaise) semaine|\btoutes les semaines"
+    r"|\b\d+ (dernieres )?semaines|\bdernieres semaines|\bsince\b|\bmonths?\b"
+    r"|\byear\b|\bsummer\b|\bworst week|\bbest week")
+
+
+def longue_periode(question: str) -> bool:
+    return bool(LONGUE_PERIODE.search(_normaliser(question)))
+
+
+# Mots qui montrent qu'un avis parle vraiment d'un thème (texte normalisé, sans accents).
+MOTS_THEMES = {theme: re.compile(motif) for theme, motif in {
+    "prix": r"\bcher|\bprix|€|\beuros?\b|\bballes\b|\bvol\b|\barnaque|\btarif|price|expensive"
+            r"|overpriced|\bcost",
+    "attente": r"attend|attente|\bqueue|\bfile\b|\bminutes?\b|\bwait|\bline\b|\blong",
+    "service_accueil": r"serveu|accueil|personnel|\bstaff|\bservice|impoli|aimable|souri|rude"
+                       r"|friendly|\bequipe",
+    "qualite_cuisine": r"\bgout|\bbon\b|delicieu|falafel|\bfood\b|\btaste|\bsec\b|\bfroid"
+                       r"|cuisine|\bplat|sandwich|tasty|bland",
+    "regularite": r"\bavant\b|d'habitude|plus comme|change|irreguli|\bsometimes|used to",
+    "hygiene": r"hygien|\bsale\b|propre|\bdirty|\bclean|malade|\bsick|cheveu|cafard",
+    "cadre_ambiance": r"ambiance|\bbruit|\bdecor|\bcadre\b|\bmusique|\bplace\b|\bsalle"
+                      r"|atmosphere|\bcrowded",
+    "emporter": r"emporter|a emporter|take ?away|takeout|\blivraison|\bdelivery",
+}.items()}
+
+
 def _extrait(texte: str, n: int = 140) -> str:
     texte = " ".join(texte.split())
     return texte if len(texte) <= n else texte[:n].rsplit(" ", 1)[0] + "…"
 
 
 # --------------------------------------------------------------------------- faits
+def _themes(valeur) -> list[dict]:
+    """top_negatifs / top_positifs : liste (fichier) ou JSON texte (BigQuery)."""
+    if isinstance(valeur, str):
+        valeur = json.loads(valeur or "[]")
+    return valeur or []
+
+
+def historique(rapports: list[dict]) -> list[dict]:
+    """Une ligne compacte par semaine, de la plus ancienne à la plus récente : de quoi
+    répondre à « est-ce que ça s'améliore depuis l'été ? » sans envoyer tous les avis."""
+    lignes = []
+    for r in sorted(rapports, key=lambda r: r["periode_debut"]):
+        if not r.get("nb_avis"):
+            continue
+        ligne = {k: r.get(k) for k in ("semaine_id", "periode_debut", "nb_avis",
+                                        "note_moyenne", "pct_positif", "pct_negatif")}
+        neg, pos = _themes(r.get("top_negatifs")), _themes(r.get("top_positifs"))
+        if neg:
+            ligne["themes_negatifs"] = [f"{t.get('libelle') or t['theme']} "
+                                        f"({t['occurrences']})" for t in neg[:2]]
+        if pos:
+            ligne["point_fort"] = f"{pos[0].get('libelle') or pos[0]['theme']} " \
+                                  f"({pos[0]['occurrences']})"
+        lignes.append(ligne)
+    return lignes
+
+
 def construire_faits(tableau: dict, etablissement_id: str, semaine_id: str | None) -> dict:
-    """Rapport de la semaine demandée, celui d'avant, et les avis classés de ces semaines."""
+    """Rapport de la semaine demandée, celui d'avant, les avis classés de ces semaines et
+    l'historique compact de toutes les semaines jusqu'à celle demandée."""
     fiche = next((e for e in tableau["etablissements"]
                   if e["etablissement_id"] == etablissement_id), None)
     if fiche is None:
@@ -95,6 +155,7 @@ def construire_faits(tableau: dict, etablissement_id: str, semaine_id: str | Non
         "etablissement": fiche["nom"],
         "semaines": semaines,
         "avis": {k: (avis_de(r) if r else []) for k, r in semaines.items()},
+        "historique": historique(rapports[: i + 1]),
     }
 
 
@@ -134,9 +195,16 @@ class Redacteur:
         return "".join(f" [[{i}]]" for i in ids)
 
     def avis_theme(self, theme: str, polarite: str) -> list[dict]:
+        """Avis classés sur ce thème ; ceux dont le texte en parle vraiment passent devant
+        (le classement des avis se trompe parfois de thème), puis par confiance."""
+        mots = MOTS_THEMES.get(theme)
+
+        def parle_du_theme(a):
+            return bool(mots and mots.search(_normaliser(a.get("texte") or "")))
+
         return sorted((a for a in self.avis if any(t["theme"] == theme and t["polarite"] ==
                                                    polarite for t in a["themes"])),
-                      key=lambda a: -a["confiance"])
+                      key=lambda a: (not parle_du_theme(a), -a["confiance"]))
 
     def repondre(self) -> dict:
         if self.r["nb_avis"] == 0 and self.c["intention"] not in ("salutation", "aide"):
@@ -174,10 +242,14 @@ class Redacteur:
             return (f"Aucun thème négatif récurrent sur la {self.semaine} : "
                     f"{fr(self.r['pct_negatif'])} % d'avis négatifs seulement.", [])
         n = neg[0]
+        cites = self.avis_theme(n["theme"], "negatif")
         t = (f"Le problème n°1 de la {self.semaine} est **« {n['libelle']} »** : "
              f"{n['occurrences']} avis négatifs, soit {fr(n['part'])} % des critiques classées "
-             f"par thème{self.citer(self.avis_theme(n['theme'], 'negatif'))}.")
-        if n.get("exemples"):
+             f"par thème{self.citer(cites)}.")
+        # l'extrait vient de l'avis cité, choisi parce qu'il parle du thème
+        if cites and cites[0].get("texte"):
+            t += f"\n\nUn client écrit : « {_extrait(cites[0]['texte'], 160)} »"
+        elif n.get("exemples"):
             t += f"\n\nUn client écrit : « {n['exemples'][0]['extrait']} »"
         if len(neg) > 1:
             t += f"\n\nEnsuite : « {neg[1]['libelle']} » ({neg[1]['occurrences']} avis)."
@@ -277,6 +349,25 @@ class Redacteur:
             lignes.append(f"• [[{a['review_id']}]] « {_extrait(a['texte'])} »")
         return f"Quelques avis de la {self.semaine} :\n\n" + "\n".join(lignes), []
 
+    def _historique(self):
+        """Sans Gemini : meilleure et pire semaine du suivi, et la semaine affichée."""
+        h = [l for l in self.f.get("historique", []) if l.get("pct_positif") is not None]
+        if len(h) < 2:
+            return (f"Je n'ai que la {self.semaine} et la précédente : posez-moi une question "
+                    "sur ces deux semaines.", [])
+        def decrire(l):
+            return (f"semaine {l['semaine_id']} ({fr(l['pct_positif'])} % d'avis positifs, "
+                    f"note {fr(l['note_moyenne'])} / 5)")
+        meilleure = max(h, key=lambda l: l["pct_positif"])
+        pire = min(h, key=lambda l: l["pct_positif"])
+        t = (f"Sur les {len(h)} semaines suivies, la meilleure est la {decrire(meilleure)} et "
+             f"la plus difficile la {decrire(pire)}.")
+        if pire.get("themes_negatifs"):
+            sujets = ", ".join(pire["themes_negatifs"])
+            t += f" Cette semaine-là, les critiques portaient sur {sujets}."
+        t += f"\n\nLa {self.semaine} : {fr(self.r['pct_positif'])} % d'avis positifs."
+        return t, []
+
     def _salutation(self):
         q = _normaliser(self.c.get("question", ""))
         offre = (f"le résumé de la {self.semaine}, le problème n°1, l'avis des clients sur un "
@@ -286,7 +377,9 @@ class Redacteur:
         if any(m in q for m in ("bye", "revoir", "bientot", "a plus", "a+", "demain", "ciao",
                                 "bonne journee", "bonne soiree", "bonne nuit", "see you",
                                 "prochaine", "bon service")):
-            return "Bonne journée ! Revenez quand vous voulez faire le point sur vos avis.", []
+            fin = ("Bonne soirée" if "soiree" in q else "Bonne nuit" if "nuit" in q
+                   else "Bonne journée")
+            return f"{fin} ! Revenez quand vous voulez faire le point sur vos avis.", []
         if q.strip(" !.:)") in ("ok", "okay", "ok ok", "d'accord", "parfait", "super", "top",
                                 "genial", "nickel", "cool", "ca marche", "bien recu", "compris",
                                 "entendu", "great", "perfect", "tres bien", "excellent",
@@ -298,12 +391,13 @@ class Redacteur:
                 f"Je peux vous donner {offre}. Que voulez-vous savoir ?", [])
 
     def _aide(self):
-        return ("Je lis les avis classés par notre modèle et je réponds avec les chiffres de la "
-                "semaine :\n\n• résumé, problème n°1, points forts\n• un thème précis (attente, "
+        return (f"Je suis Watchy, l'assistant de **{self.f['etablissement']}**. Je lis les avis "
+                "classés par notre modèle et je réponds avec les chiffres de la semaine :"
+                "\n\n• résumé, problème n°1, points forts\n• un thème précis (attente, "
                 "prix, service…)\n• comparaison avec la semaine précédente\n• humeur des "
                 "clients, chiffres clés\n• avis à vérifier, exemples d'avis, actions "
-                "recommandées\n\nPour une question plus ouverte, je m'appuie sur Gemini, "
-                "toujours à partir de vos chiffres.", [])
+                "recommandées\n\nPosez votre question avec vos mots : je réponds toujours "
+                "à partir de vos chiffres.", [])
 
     def _autre(self):  # n'arrive que si Gemini est indisponible
         return self._aide()
@@ -315,11 +409,21 @@ en 120 mots maximum, de façon concrète et bienveillante.
 
 Règles strictes :
 - Tes seules sources sont les FAITS JSON fournis (semaine courante, semaine précédente, avis \
-classés par notre modèle). N'utilise aucun chiffre absent des faits et ne fais aucun calcul.
+classés par notre modèle, et historique_semaines : une ligne par semaine depuis le début du \
+suivi, pour les questions sur l'évolution ou une période plus longue). N'utilise aucun \
+chiffre absent des faits et ne fais aucun calcul.
 - Pour citer un avis, écris son identifiant entre doubles crochets, par exemple [[{exemple}]].
 - Si les faits ne permettent pas de répondre (autre sujet, autre période, concurrents…), dis-le \
 simplement, puis propose ce que tu peux dire à partir des faits.
-- Tu peux donner des conseils de gestion généraux, sans chiffre."""
+- Tu peux donner des conseils de gestion généraux, sans chiffre.
+- Pour une période : commence par la réponse (ça s'améliore, ça se dégrade, c'est irrégulier), \
+puis appuie-la sur 2 à 4 semaines marquantes (semaine_id, % d'avis positifs, note moyenne) \
+avec les valeurs telles qu'elles figurent dans les faits, sans faire de moyenne. Ne liste pas \
+toutes les semaines.
+- Écris en français courant : jamais de nom de champ technique (pct_positif, nb_avis…). \
+Ne commence pas par une salutation.
+- Tu es Watchy : ne mentionne jamais Gemini, Google, ni le modèle ou l'outil qui te fait \
+fonctionner."""
 
 
 def faits_pour_gemini(faits: dict, max_avis: int = 30) -> dict:
@@ -347,6 +451,8 @@ def faits_pour_gemini(faits: dict, max_avis: int = 30) -> dict:
                                    "themes": [f"{t['libelle']} ({t['polarite']})"
                                               for t in a["themes"]],
                                    "texte": _extrait(a["texte"], 220)} for a in avis],
+        # toutes les semaines jusqu'à la semaine affichée, une ligne chacune
+        "historique_semaines": faits.get("historique", []),
     }
 
 
@@ -364,7 +470,8 @@ def _nombres(objet) -> set[str]:
 
 def verifier(texte: str, faits_json: dict) -> tuple[bool, str, list[str]]:
     """Tout chiffre du texte doit venir des faits (les petits entiers ≤ 10, comme « 3
-    actions », sont tolérés) ; les citations inconnues sont retirées.
+    actions », sont tolérés) ; les citations inconnues sont retirées ; une réponse qui
+    nomme Gemini est rejetée.
     → (valide, texte nettoyé, citations)"""
     ids = {a["id"] for a in faits_json["avis_semaine_courante"]}
     citations = []
@@ -376,6 +483,9 @@ def verifier(texte: str, faits_json: dict) -> tuple[bool, str, list[str]]:
         return ""
 
     texte = re.sub(r"\[\[([^\]]+)\]\]", garder, texte)
+    texte = re.sub(r"\[\[[^\]]*$", "", texte)  # citation coupée en fin de texte
+    if re.search(r"\bgemini\b", texte, re.I):  # Watchy ne parle pas de ses rouages
+        return False, texte, citations
     autorises = _nombres(faits_json)
     sans_citations = re.sub(r"\[\[[^\]]+\]\]", "", texte)
     for n in NOMBRE.findall(sans_citations):
@@ -436,9 +546,17 @@ class Watchy:
         reponse = self.client_gemini.models.generate_content(
             model=self.modele_gemini,
             contents=f"FAITS :\n{json.dumps(fj, ensure_ascii=False)}\n\nQUESTION : {question}",
-            config=types.GenerateContentConfig(system_instruction=CONSIGNE.format(exemple=exemple),
-                                               temperature=0.2, max_output_tokens=600),
+            # la réflexion du modèle compte dans max_output_tokens : on la borne et on laisse
+            # de la marge, sinon la réponse est coupée en pleine phrase
+            config=types.GenerateContentConfig(
+                system_instruction=CONSIGNE.format(exemple=exemple), temperature=0.2,
+                max_output_tokens=2048,
+                thinking_config=types.ThinkingConfig(thinking_budget=512)),
         )
+        fin = reponse.candidates[0].finish_reason if reponse.candidates else None
+        if fin is not None and getattr(fin, "name", str(fin)) != "STOP":
+            journal.warning("réponse Gemini incomplète (%s) : rejetée", fin)
+            return None
         valide, texte, citations = verifier(reponse.text or "", fj)
         return (texte, citations) if valide and texte else None
 
@@ -447,6 +565,9 @@ class Watchy:
         comprise = (self.comprehension.comprendre(question) if self.comprehension
                     else {"intention": "autre", "confiance": 0.0, "sur": False})
         contexte = {**comprise, "question": question}  # le rédacteur adapte la politesse
+        longue = longue_periode(question)
+        if longue:
+            comprise = {**comprise, "sur": False, "longue_periode": True}
         sortie, raison = None, ""
         if comprise["sur"]:
             sortie = {**Redacteur(faits, contexte).repondre(), "moteur": "maison"}
@@ -466,15 +587,21 @@ class Watchy:
         else:
             raison = "secours Gemini non activé"
         if sortie is None:
-            if comprise["intention"] != "autre" and comprise["confiance"] >= 0.35:
+            if longue:
+                texte, _ = Redacteur(faits, {**contexte, "intention": "aide"})._historique()
+                sortie = {"texte": texte, "citations": [], "actions": [], "moteur": "maison"}
+            elif comprise["intention"] != "autre" and comprise["confiance"] >= 0.35:
                 # le modèle a une idée, même peu sûre : mieux vaut une réponse chiffrée
                 sortie = {**Redacteur(faits, contexte).repondre(), "moteur": "maison"}
                 sortie["texte"] = ("Je ne suis pas certain d'avoir bien compris ; voici ce "
                                    "que je peux vous dire.\n\n") + sortie["texte"]
             else:
+                # la raison (Gemini absent, en panne, rejeté…) reste dans les journaux :
+                # l'utilisateur ne voit que Watchy
+                journal.info("Watchy sans réponse ouverte : %s", raison)
                 aide = Redacteur(faits, {"intention": "aide"})._aide()[0]
-                sortie = {"texte": "Cette question sort de ce que je sais traiter seul "
-                                   f"({raison}).\n\n{aide}",
+                sortie = {"texte": "Je ne peux pas répondre à cette question à partir de vos "
+                                   f"avis.\n\n{aide}",
                           "citations": [], "actions": [], "moteur": "repli"}
         sortie["comprehension"] = comprise
         sortie["duree_ms"] = round(1000 * (time.time() - debut))
@@ -577,7 +704,7 @@ def _entrainer_un(base: Path, tokenizer, graine: int, epoques: int, lr: float,
 
 def entrainer(base: Path, sortie: Path, epoques: int = 12, lr: float = 3e-4,
               blocs_entraines: int = 4, n_par_gabarit: int = 30,
-              graines: tuple[int, ...] = (0, 1, 2), seuil: float = 0.6,
+              graines: tuple[int, ...] = (0, 1, 2), seuil: float = 0.9,
               appareil: str | None = None) -> dict:
     """Spécialise l'encodeur du modèle d'avis à la compréhension des questions : un
     ensemble de modèles (un par graine) dont les probabilités sont moyennées. L'ensemble
@@ -640,13 +767,13 @@ def _exactitudes(modele, tokenizer, exemples: list[dict], appareil: str) -> dict
 def evaluer(paquet: Path, test: list[dict] | None = None) -> dict:
     """Exactitude par tête et qualité de l'aiguillage maison / Gemini, sur les gabarits
     jamais vus et sur les questions écrites à la main."""
-    from .watchy_donnees import QUESTIONS_POLITESSE, QUESTIONS_REELLES, generer
+    from .watchy_donnees import QUESTIONS_PERIODE, QUESTIONS_POLITESSE, QUESTIONS_REELLES, generer
 
     comp = Comprehension(paquet)
     test = test if test is not None else generer()["test"]
     resultats = {}
     jeux = (("gabarits_inedits", test), ("questions_reelles", QUESTIONS_REELLES),
-            ("politesse", QUESTIONS_POLITESSE))
+            ("politesse", QUESTIONS_POLITESSE), ("longue_periode", QUESTIONS_PERIODE))
     for nom, jeu in jeux:
         preds = comp.comprendre_lot([e["question"] for e in jeu])
         exact = {k: round(sum(p[k] == e[k] for p, e in zip(preds, jeu, strict=True))

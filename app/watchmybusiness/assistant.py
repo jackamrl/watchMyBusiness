@@ -122,8 +122,12 @@ def faits(source, etab: str, semaine_id: str | None) -> dict:
         if r:
             for cle in ("top_negatifs", "top_positifs", "humeurs"):
                 r[cle] = r.get(cle) or []
+    from nlp.watchy import historique
+
     return {
         "etablissement": fiche["nom"],
+        # rapports[i:] : la semaine affichée et toutes celles d'avant (liste du plus récent)
+        "historique": historique(rapports[i:]),
         "semaines": {"courante": courante, "precedente": precedente},
         "avis": {"courante": _avis(source, etab, courante),
                  "precedente": _avis(source, etab, precedente)},
