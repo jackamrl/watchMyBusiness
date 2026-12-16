@@ -59,11 +59,12 @@ npm run build:cloud                 # écrit dans frontend/dist/
 - **Comprendre** : notre Transformer (encodeur du modèle d'avis + 4 têtes) lit la question :
   intention (résumé, problème n°1, thème, comparaison…), thème, polarité, période.
 - **Répondre** : la réponse est construite avec les chiffres de la semaine et cite les avis.
-- **Secours** : si le modèle n'est pas sûr (confiance < 0,6) ou que la question sort du
-  cadre, Gemini répond à partir des mêmes faits ; un vérificateur rejette tout chiffre ou
+- **Secours** : si le modèle n'est pas sûr (confiance < 0,9), si la question porte sur
+  plus de deux semaines (« depuis l'été », « ma pire semaine ») ou sort du cadre, Gemini répond à partir des mêmes faits ; un vérificateur rejette tout chiffre ou
   avis absent des faits. Le badge sous chaque réponse dit qui a répondu.
-- Activer le secours : lancer l'API avec la variable `GEMINI_API_KEY` (clé AI Studio).
-  Sans clé, Watchy le signale et propose ce qu'il sait faire.
+- Activer le secours en local : copier `.env.example` en `.env` (ignoré par git) et y coller
+  la clé AI Studio après `GEMINI_API_KEY=` ; l'API la lit au démarrage. Sans clé, Watchy
+  propose ce qu'il sait faire.
 - Entraîner / évaluer : `python -m nlp watchy-entrainer` (≈ 1 min 30 sur Mac, 3 modèles),
   `python -m nlp watchy-evaluer`, `python -m nlp watchy-comprendre "ta question"`.
 - Politesse : « hello », « merci », « qui es-tu ? » reçoivent une vraie réponse ; « bonjour,
@@ -74,11 +75,17 @@ npm run build:cloud                 # écrit dans frontend/dist/
 
 | Watchy v2 (décembre) | v1 | v2 |
 |---|---|---|
-| Politesse, 24 questions écrites à la main | 83 % | 100 % |
-| 63 vraies questions : intention juste | 78 % | 79 % |
-| 63 vraies questions : traitées sans Gemini | 82 % | 76 % |
-| Gabarits jamais vus : intention juste | 50 % | 53 % |
-| Gabarits jamais vus : hors sujet envoyé à Gemini | 59 % | 80 % |
+| Politesse, 24 questions écrites à la main | 83 % | 96 % |
+| Longue période, 12 questions écrites à la main : intention juste | 42 % | 83 % |
+| Longue période : envoyées à Gemini (qui a l'historique) | 13 % | 75 % |
+| 63 vraies questions : intention juste | 78 % | 81 % |
+| 63 vraies questions : traitées sans Gemini | 82 % | 80 % |
+| Gabarits jamais vus : intention juste | 49 % | 54 % |
+| Gabarits jamais vus : hors sujet envoyé à Gemini | 58 % | 89 % |
+
+Faits envoyés à Gemini : semaine affichée et précédente (avec leurs avis), plus une ligne
+par semaine depuis le début du suivi (avis, note, % positifs / négatifs, thèmes) pour
+les questions d'évolution (« ça s'améliore depuis l'été ? »).
 
 Les tests de politesse et les gabarits sont écrits par nous : chiffres à prendre comme
 indicatifs.

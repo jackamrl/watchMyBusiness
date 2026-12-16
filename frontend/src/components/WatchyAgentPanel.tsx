@@ -38,15 +38,15 @@ const INTENTIONS: Record<string, string> = {
   aide: 'aide', autre: 'hors cadre',
 };
 
-/** Qui a répondu : transparence sur notre modèle et le secours Gemini. */
+/** Qui a répondu, sans exposer l'outil utilisé en secours. */
 const MoteurBadge: React.FC<{ msg: WatchyMessage }> = ({ msg }) => {
   if (!msg.moteur) return null;
   const c = msg.comprehension;
   const compris = c ? `${INTENTIONS[c.intention] ?? c.intention} · ${Math.round(c.confiance * 100)} %` : '';
   const styles: Record<string, [string, string]> = {
     maison: ['bg-marque-100 text-marque-900 dark:bg-marque-950 dark:text-marque-200', `Notre modèle · ${compris}`],
-    gemini: ['bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200', `Secours Gemini · notre modèle : ${compris}`],
-    repli: ['bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200', `Sans secours Gemini · notre modèle : ${compris}`],
+    gemini: ['bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200', 'Réponse ouverte · à partir de vos chiffres'],
+    repli: ['bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200', 'Hors de mon périmètre'],
     regles: ['bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200', 'Règles locales (modèle Watchy indisponible)'],
   };
   const [cls, label] = styles[msg.moteur];

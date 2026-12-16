@@ -439,9 +439,30 @@ def application(etat: Etat | None = None):
     return app
 
 
+def charger_env(chemin: Path = Path(".env")) -> list[str]:
+    """Variables locales (ex. GEMINI_API_KEY) lues dans `.env`, ignoré par git.
+    Une variable déjà définie dans le terminal garde sa valeur. Renvoie les noms chargés,
+    jamais les valeurs."""
+    if not chemin.is_file():
+        return []
+    noms = []
+    for ligne in chemin.read_text(encoding="utf-8").splitlines():
+        ligne = ligne.strip()
+        if not ligne or ligne.startswith("#") or "=" not in ligne:
+            continue
+        nom, _, valeur = ligne.removeprefix("export ").partition("=")
+        nom, valeur = nom.strip(), valeur.strip().strip("\"'")
+        if nom and valeur and nom not in os.environ:
+            os.environ[nom] = valeur
+            noms.append(nom)
+    return noms
+
+
 def lancer(hote: str = "127.0.0.1", port: int = 8010) -> None:
     import uvicorn
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    if noms := charger_env():
+        journal.info("variables lues dans .env : %s", ", ".join(noms))
     uvicorn.run(application(), host=hote, port=port, log_level="warning")
 

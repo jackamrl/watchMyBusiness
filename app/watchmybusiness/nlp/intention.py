@@ -18,6 +18,7 @@ Un paquet Watchy est un dossier : tokenizer.json + watchy-*.pt (ensemble de mod�
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import torch
@@ -47,7 +48,9 @@ POLARITES = ("tous", "negatif", "positif")
 PERIODES = ("courante", "precedente")
 TETES = {"intention": INTENTIONS, "theme": THEMES, "polarite": POLARITES, "periode": PERIODES}
 
-SEUIL_INTENTION = 0.6  # en dessous : le modèle n'est pas assez sûr → Gemini
+# En dessous : le modèle n'est pas assez sûr → Gemini. 0,9 : sur nos questions écrites à la
+# main, 97 % de réponses justes quand il répond seul (90 % à 0,6). WATCHY_SEUIL pour changer.
+SEUIL_INTENTION = 0.9
 
 
 class ModeleWatchy(nn.Module):
@@ -104,7 +107,7 @@ class Comprehension:
             self.modeles.append(m.to(appareil).eval())
             self.meta = donnees.get("meta", {})
         self.version = self.meta.get("version", "watchy-dev")
-        self.seuil = float(self.meta.get("seuil", SEUIL_INTENTION))
+        self.seuil = float(os.environ.get("WATCHY_SEUIL") or SEUIL_INTENTION)
         self.appareil = appareil
 
     def _lot(self, questions: list[str]):
