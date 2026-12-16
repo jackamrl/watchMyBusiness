@@ -14,7 +14,8 @@ test('salutations seules : on salue au lieu de résumer la semaine', () => {
 test('merci, ok, au revoir', () => {
   assert.match(dire('merci beaucoup !') ?? '', /^Avec plaisir/);
   assert.match(dire('ok') ?? '', /^Parfait/);
-  assert.match(dire('bonne soirée') ?? '', /^Bonne journée/);
+  assert.match(dire('bonne soirée') ?? '', /^Bonne soirée/);
+  assert.match(dire('bye') ?? '', /^Bonne journée/);
 });
 
 test('qui es-tu ? → présentation', () => {

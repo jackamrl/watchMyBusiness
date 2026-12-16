@@ -123,6 +123,7 @@ def test_watchy_repond_avec_les_faits_de_la_source(monkeypatch, tmp_path):
     r = c.post("/api/watchy", json={"etablissement_id": "x", "question": "hello"})
     assert r.status_code == 200 and r.json()["moteur"] == "maison"
     assert vus["etablissement"] == "X" and vus["semaines"]["precedente"] is None
+    assert [l["semaine_id"] for l in vus["historique"]] == ["2026-W45"]
     assert vus["avis"]["courante"][0]["confiance"] == 1.0  # confiance vide → sûre
     r = c.post("/api/watchy", json={"etablissement_id": "inconnu", "question": "hello"})
     assert r.status_code == 404

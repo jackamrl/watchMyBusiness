@@ -99,3 +99,20 @@ def test_boucle_jeu_d_entrainement_repete_les_corrections(tmp_path):
 def test_garde_fou_moyenne():
     assert boucle._moyenne({"f1_sentiment": 0.6, "f1_humeur": 0.4, "f1_themes": 0.9}) == 0.5
     assert boucle._moyenne(None) is None
+
+
+def test_charger_env_sans_ecraser_le_terminal(tmp_path, monkeypatch):
+    from nlp.serveur_demo import charger_env
+
+    f = tmp_path / ".env"
+    f.write_text("# commentaire\nWMB_TEST_A=valeur-a\nexport WMB_TEST_B='b'\nWMB_TEST_VIDE=\n",
+                 encoding="utf-8")
+    monkeypatch.delenv("WMB_TEST_A", raising=False)
+    monkeypatch.setenv("WMB_TEST_B", "terminal")
+    assert charger_env(f) == ["WMB_TEST_A"]
+    import os
+
+    assert os.environ["WMB_TEST_A"] == "valeur-a" and os.environ["WMB_TEST_B"] == "terminal"
+    assert "WMB_TEST_VIDE" not in os.environ
+    monkeypatch.delenv("WMB_TEST_A")
+    assert charger_env(tmp_path / "absent") == []

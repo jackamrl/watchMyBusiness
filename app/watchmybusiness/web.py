@@ -126,7 +126,7 @@ def liste_rapports(cfg, etab: str, limite: int, moteur: str | None = None) -> li
         f"""
         SELECT semaine_id, periode_debut, periode_fin, nb_avis, nb_analyses,
                note_moyenne, pct_positif, pct_negatif, pct_neutre, pct_mixte, tendance,
-               modele, version_prompt
+               modele, version_prompt, top_negatifs, top_positifs
         FROM {cfg.table('rapports_hebdo')}
         WHERE etablissement_id = @etab AND version_prompt = @version
           AND IFNULL(nb_avis, 0) > 0

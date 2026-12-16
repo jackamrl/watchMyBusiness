@@ -314,6 +314,19 @@ G = {
         "{salut}, quel temps fait-il ?", "{salut}, tu connais un bon resto ?",
         "{salut}, écris-moi un tweet", "Combien font 12 fois 8 ?", "Tu préfères Paris ou Lyon ?",
         "Donne-moi un conseil de vie", "Quelle est la date d'aujourd'hui ?",
+        # Longue période ({lp}) : au-delà des deux semaines que notre modèle sait traiter,
+        # la question part chez Gemini, qui reçoit l'historique de toutes les semaines.
+        "Est-ce que ça s'améliore {lp} ?", "Mes {av} sont meilleurs {lp} ?",
+        "Quel est le problème principal {lp} ?", "Résumé {lp}", "Bilan {lp}",
+        "Comment a évolué ma note {lp} ?", "Quelle a été ma pire semaine {lp} ?",
+        "Quelle a été ma meilleure semaine ?", "Quelle semaine a eu le plus d'{av} ?",
+        "Est-ce que {t} s'est amélioré {lp} ?", "Tendance de mes {av} {lp} ?",
+        "Comment ont évolué {cl} {lp} ?", "Combien d'{av} {lp} ?", "Note moyenne {lp} ?",
+        "Ça monte ou ça descend {lp} ?", "Est-ce que {tp} {lp} ?", "Historique de mes {av}",
+        "Courbe de satisfaction {lp}", "{cl} se plaignent moins de {t} {lp} ?",
+        "Quelle semaine était la plus négative ?", "On progresse {lp} ?",
+        "Évolution du pourcentage d'{av} positifs {lp}", "{salut}, ça a changé {lp} ?",
+        "Quels thèmes reviennent le plus {lp} ?", "Ma note a baissé {lp} ?",
     ],
 }
 
@@ -329,6 +342,14 @@ OKS = ["ok", "d'accord", "parfait", "super", "génial", "top", "nickel", "cool",
 BYES = ["bonne journée", "bonne soirée", "à plus", "à demain", "bye", "au revoir", "à bientôt",
         "ciao", "see you", "bonne nuit", "a+", "à la prochaine", "bon service"]
 POLITESSE = {"{salut}": SALUTS, "{merci}": MERCIS, "{ok}": OKS, "{bye}": BYES}
+LONGUES = ["depuis l'été", "depuis 3 mois", "ces derniers mois", "depuis le début de l'année",
+           "cette année", "sur les 6 derniers mois", "depuis septembre", "depuis la rentrée",
+           "depuis le printemps", "sur le trimestre", "ce mois-ci", "le mois dernier",
+           "depuis le début", "sur toute la période", "ces 10 dernières semaines",
+           "depuis juin", "sur l'année", "depuis qu'on suit les avis", "en 2026",
+           "sur les deux derniers mois", "depuis cet été", "sur plusieurs mois",
+           "these last months", "since summer"]
+EMPLACEMENTS = {**POLITESSE, "{lp}": LONGUES}
 
 TEST_FRACTION = 5  # 1 gabarit sur 5 réservé au test
 
@@ -410,7 +431,7 @@ def _instancier(rng: random.Random, intention: str, gabarit: str) -> dict:
             q = q.replace("{p}", rng.choice(PRECEDENTE))
         else:
             q = q.replace("{p}", rng.choice(COURANTE))
-    for cle, mots in POLITESSE.items():
+    for cle, mots in EMPLACEMENTS.items():
         while cle in q:
             q = q.replace(cle, rng.choice(mots), 1)
     while "{cl}" in q:
@@ -434,7 +455,7 @@ def generer(n_par_gabarit: int = 30, graine: int = 0) -> dict[str, list[dict]]:
             part = "test" if k % TEST_FRACTION == TEST_FRACTION - 1 else "train"
             # un gabarit à variables donne beaucoup de variantes ; un gabarit fixe, peu
             variables = any(v in gabarit for v in ("{t}", "{p}", "{cl}", "{av}", "{pol}",
-                                                   "{tp}", *POLITESSE))
+                                                   "{tp}", *EMPLACEMENTS))
             n = n_par_gabarit if variables else max(6, n_par_gabarit // 4)
             vus = set()
             for _ in range(n):
@@ -547,4 +568,23 @@ QUESTIONS_POLITESSE = [
     _q("coucou, combien d'avis cette semaine ?", "chiffres"),
     _q("hey, on fait mieux que la semaine dernière ?", "comparaison"),
     _q("bonjour, des avis à vérifier ?", "a_verifier"),
+]
+
+
+# Quatrième test, écrit à la main en décembre avant l'ajout de l'historique : les questions
+# sur une longue période partent chez Gemini (« autre ») ; celles sur la semaine restent à nous.
+QUESTIONS_PERIODE = [
+    _q("est-ce que ça s'améliore depuis l'été ?", "autre"),
+    _q("c'était quoi ma pire semaine ?", "autre"),
+    _q("comment a évolué ma note depuis septembre", "autre"),
+    _q("les clients se plaignent moins de l'attente qu'il y a 3 mois ?", "autre",
+       theme="attente"),
+    _q("bilan du trimestre", "autre"),
+    _q("résumé de l'année", "autre"),
+    _q("on va mieux qu'au printemps ?", "autre"),
+    _q("quels sont les problèmes qui reviennent depuis des mois ?", "autre"),
+    _q("et par rapport à la semaine dernière ?", "comparaison"),
+    _q("ça va mieux que la semaine passée ?", "comparaison"),
+    _q("résume ma semaine", "resume"),
+    _q("quel est mon problème n°1 ?", "probleme"),
 ]
