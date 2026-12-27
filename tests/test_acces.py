@@ -20,6 +20,7 @@ def client(monkeypatch):
     monkeypatch.setattr(onboarding, "creer", lambda *a, **k: {"etablissement_id": "chez-lea"})
     for nom in ("enregistrer_correction", "declencher_job", "corrections_dernieres"):
         monkeypatch.setattr(boucle_cloud, nom, lambda *a, **k: pytest.fail("écriture non protégée"))
+    web._essais_connexion.clear()
     return TestClient(web.creer_application(), base_url="https://test")
 
 
@@ -56,3 +57,10 @@ def test_sans_code_configure_tout_est_refuse(client, monkeypatch):
     monkeypatch.setattr(acces, "code", lambda cfg: None)
     assert client.post("/api/session", json={"code": ""}).status_code == 503
     assert client.post("/api/etablissements", json=ETAB).status_code == 401
+
+
+def test_connexion_limitee_apres_trop_d_essais(client):
+    for _ in range(web.LIMITE_CONNEXION):
+        assert client.post("/api/session", json={"code": "mauvais"}).status_code == 401
+    # Au-delà de la limite, même le bon code est bloqué le temps de la fenêtre.
+    assert client.post("/api/session", json={"code": "bon-code"}).status_code == 429

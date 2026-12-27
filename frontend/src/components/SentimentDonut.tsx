@@ -16,6 +16,11 @@ export const SentimentDonut: React.FC<SentimentDonutProps> = ({
   repartition,
   totalAvis,
 }) => {
+  // Les pourcentages des cartes du haut sont calculés sur les avis classés (ceux que
+  // le modèle a notés), pas sur tous les avis de la semaine. Le donut doit utiliser la
+  // même base, sinon les deux affichages se contredisent et les parts ne font pas 100 %.
+  const totalClasses =
+    repartition.POSITIVE + repartition.NEGATIVE + repartition.NEUTRAL + repartition.MIXED;
   const data = [
     {
       name: 'Positifs',
@@ -66,7 +71,7 @@ export const SentimentDonut: React.FC<SentimentDonutProps> = ({
           </p>
         </div>
         <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-          {totalAvis} avis
+          {totalClasses} classés sur {totalAvis}
         </span>
       </div>
 
@@ -91,7 +96,7 @@ export const SentimentDonut: React.FC<SentimentDonutProps> = ({
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
                   const d = payload[0].payload;
-                  const pct = totalAvis > 0 ? Math.round((d.value / totalAvis) * 1000) / 10 : 0;
+                  const pct = totalClasses > 0 ? Math.round((d.value / totalClasses) * 1000) / 10 : 0;
                   return (
                     <div className="bg-slate-900 text-white text-xs px-3 py-2 rounded-xl shadow-lg border border-slate-700">
                       <div className="font-semibold flex items-center gap-1.5">
@@ -113,10 +118,10 @@ export const SentimentDonut: React.FC<SentimentDonutProps> = ({
         {/* Center label */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-2xl font-bold text-slate-900 dark:text-white leading-none">
-            {totalAvis}
+            {totalClasses}
           </span>
           <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mt-0.5">
-            Total
+            classés
           </span>
         </div>
       </div>
@@ -125,7 +130,7 @@ export const SentimentDonut: React.FC<SentimentDonutProps> = ({
       <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
         {data.map((item) => {
           const ItemIcon = item.icon;
-          const pct = totalAvis > 0 ? Math.round((item.value / totalAvis) * 1000) / 10 : 0;
+          const pct = totalClasses > 0 ? Math.round((item.value / totalClasses) * 1000) / 10 : 0;
           return (
             <div key={item.key} className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-50/70 dark:bg-slate-800/50">
               <span

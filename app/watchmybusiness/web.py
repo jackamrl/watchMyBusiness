@@ -30,6 +30,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+try:
+    # Importé ici (et pas seulement dans creer_application) pour que FastAPI résolve
+    # l'annotation Request malgré « from __future__ import annotations ».
+    from fastapi import Request
+except ModuleNotFoundError:  # le module reste importable sans FastAPI (contexte NLP seul)
+    Request = Any
+
 from . import acces, assistant, entrepot, taxonomie
 from . import config as configuration
 from .entrepot import serialisable
@@ -37,6 +44,16 @@ from .entrepot import serialisable
 # Front React, construit par le Dockerfile (en local : `npm run build:cloud`, puis FRONT=…/dist).
 STATIQUE = Path(os.environ.get("FRONT") or Path(__file__).parent / "static")
 DUREE_CACHE_S = 300
+CACHE_MAX = int(os.environ.get("CACHE_MAX", "512"))  # borne du cache (endpoint public)
+# Politique de sécurité du contenu. Le front n'a aucun script en ligne (tout est servi
+# en même origine) ; les polices viennent du CDN Google Fonts, et React comme Recharts
+# posent des styles en ligne, d'où « unsafe-inline » limité aux styles.
+CSP = (
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+    "img-src 'self' data:; script-src 'self'; connect-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:"
+)
 journal = logging.getLogger(__name__)
 SENTIMENTS = {"POSITIF", "NEGATIF", "NEUTRE", "MIXTE"}
 SEUIL = float(os.environ.get("SEUIL_CONFIANCE", "0.92"))  # sous ce seuil : « à vérifier »
@@ -89,6 +106,41 @@ class EtablissementIn(_BaseModel):
 _cache: dict[str, tuple[float, Any]] = {}
 _verrou = threading.Lock()
 
+# Limite de débit de la connexion gérant : le code est un secret partagé, on borne le
+# nombre d'essais par adresse (fenêtre glissante) pour couper le brute force.
+LIMITE_CONNEXION = int(os.environ.get("LIMITE_CONNEXION", "10"))
+FENETRE_CONNEXION_S = int(os.environ.get("FENETRE_CONNEXION_S", "900"))
+_essais_connexion: dict[str, list[float]] = {}
+
+
+def _adresse(requete) -> str:
+    transmis = requete.headers.get("x-forwarded-for", "")
+    if transmis:  # Cloud Run place l'IP du client en tête de X-Forwarded-For.
+        return transmis.split(",")[0].strip()
+    return requete.client.host if requete.client else "?"
+
+
+def _connexion_bloquee(adresse: str) -> bool:
+    maintenant = time.monotonic()
+    with _verrou:
+        essais = [t for t in _essais_connexion.get(adresse, [])
+                  if maintenant - t < FENETRE_CONNEXION_S]
+        if essais:
+            _essais_connexion[adresse] = essais
+        else:
+            _essais_connexion.pop(adresse, None)
+        return len(essais) >= LIMITE_CONNEXION
+
+
+def _noter_echec_connexion(adresse: str) -> None:
+    with _verrou:
+        _essais_connexion.setdefault(adresse, []).append(time.monotonic())
+
+
+def _reinitialiser_connexion(adresse: str) -> None:
+    with _verrou:
+        _essais_connexion.pop(adresse, None)
+
 
 def _memoriser(cle: str, calculer: Callable[[], Any]) -> Any:
     """BigQuery facture 10 Mo minimum par requête : un cache court évite de
@@ -101,6 +153,9 @@ def _memoriser(cle: str, calculer: Callable[[], Any]) -> Any:
     valeur = calculer()
     if valeur:  # une réponse vide peut se remplir d'un instant à l'autre (nouvel établissement)
         with _verrou:
+            # Endpoint public : on borne le cache pour qu'il ne gonfle pas sans fin.
+            if len(_cache) >= CACHE_MAX and cle not in _cache:
+                _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
             _cache[cle] = (maintenant, valeur)
     return valeur
 
@@ -358,6 +413,18 @@ def creer_application():
     from fastapi.staticfiles import StaticFiles
 
     app = FastAPI(title="WatchMyBusiness", docs_url=None, redoc_url=None)
+
+    @app.middleware("http")
+    async def entetes_securite(requete, suite):
+        reponse = await suite(requete)
+        reponse.headers.setdefault("X-Content-Type-Options", "nosniff")
+        reponse.headers.setdefault("X-Frame-Options", "DENY")
+        reponse.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        reponse.headers.setdefault("Strict-Transport-Security",
+                                   "max-age=31536000; includeSubDomains")
+        reponse.headers.setdefault("Content-Security-Policy", CSP)
+        return reponse
+
     cfg = None
     if os.environ.get("SOURCE_DONNEES") == "local":
         locale = SourceLocale(os.environ.get("DONNEES_LOCALES", "data/demo/tableau.json"))
@@ -424,13 +491,18 @@ def creer_application():
         return {"connecte": ok}
 
     @app.post("/api/session")
-    def route_connexion(corps: SessionIn):
+    def route_connexion(corps: SessionIn, requete: Request):
+        adresse = _adresse(requete)
+        if _connexion_bloquee(adresse):
+            raise HTTPException(429, "Trop d'essais. Réessayez dans quelques minutes.")
         attendu = acces.code(cfg) if cfg is not None else None
         if not attendu:
             raise HTTPException(503, "Aucun code d'accès n'est configuré.")
         if not acces.code_correct(corps.code, attendu):
+            _noter_echec_connexion(adresse)
             journal.warning("code d'accès refusé")
             raise HTTPException(401, "Code incorrect.")
+        _reinitialiser_connexion(adresse)
         reponse = JSONResponse({"connecte": True})
         reponse.set_cookie(acces.COOKIE, acces.creer_session(attendu), max_age=acces.DUREE_S,
                            httponly=True, secure=True, samesite="strict")

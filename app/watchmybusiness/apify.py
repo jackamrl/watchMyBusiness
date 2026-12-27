@@ -95,7 +95,12 @@ def _date(valeur: Any) -> datetime | None:
     except ValueError:
         correspondance = re.match(r"\d{4}-\d{2}-\d{2}", chaine)
         if correspondance:
-            return datetime.fromisoformat(correspondance.group(0)).replace(tzinfo=UTC)
+            # Un mois ou un jour hors plage (ex. 2026-13-45) a le bon format de
+            # chiffres mais reste invalide : on l'ignore au lieu de planter la collecte.
+            try:
+                return datetime.fromisoformat(correspondance.group(0)).replace(tzinfo=UTC)
+            except ValueError:
+                return None
     return None
 
 

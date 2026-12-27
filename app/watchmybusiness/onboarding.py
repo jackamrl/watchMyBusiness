@@ -7,6 +7,7 @@ import os
 import re
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from . import apify, entrepot, jobs_run
@@ -25,6 +26,31 @@ def slugify(nom: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", n).strip("-") or "etablissement"
 
 
+# La résolution suit un lien court Google côté serveur. On restreint l'hôte du lien
+# fourni, et de chaque redirection, aux domaines Google : une URL saisie par le gérant
+# ne doit pas pouvoir viser un service interne ou une IP privée (SSRF).
+_HOTES_MAPS = ("goo.gl", "google.com", "google.ca", "g.co")
+
+
+def _hote_autorise(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme.lower() != "https":
+        return False
+    hote = (parts.hostname or "").lower()
+    return any(hote == h or hote.endswith("." + h) for h in _HOTES_MAPS)
+
+
+class _RedirectionsGoogle(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _hote_autorise(newurl):
+            raise urllib.error.HTTPError(newurl, code, "redirection hors Google refusée",
+                                         headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_ouvreur_maps = urllib.request.build_opener(_RedirectionsGoogle())
+
+
 def resoudre_url_maps(url: str, delai_s: int = 15) -> str:
     """Suit les redirections (maps.app.goo.gl → URL longue avec !1s0x…)."""
     url = (url or "").strip()
@@ -32,9 +58,14 @@ def resoudre_url_maps(url: str, delai_s: int = 15) -> str:
         raise ValueError("URL Google Maps manquante")
     if apify.url_valide(url):
         return url
+    if not _hote_autorise(url):
+        raise ValueError(
+            "URL Maps invalide : utilisez un lien Google Maps (https://maps.app.goo.gl/… "
+            "ou l'URL longue du lieu)."
+        )
     req = urllib.request.Request(url, method="GET", headers={"User-Agent": "WatchMyBusiness/1.0"})
     try:
-        with urllib.request.urlopen(req, timeout=delai_s) as resp:
+        with _ouvreur_maps.open(req, timeout=delai_s) as resp:
             finale = resp.geturl()
     except urllib.error.HTTPError as e:
         # Certains courts-liens renvoient 302 déjà consommés ; tenter l'en-tête.
