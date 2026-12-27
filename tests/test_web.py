@@ -14,6 +14,7 @@ def client(monkeypatch, tmp_path):
     (tmp_path / "index.html").write_text("<title>WatchMyBusiness</title>", encoding="utf-8")
     monkeypatch.setattr(web, "STATIQUE", tmp_path)
     web._cache.clear()
+    web._essais_connexion.clear()
     return TestClient(web.creer_application())
 
 
@@ -127,3 +128,20 @@ def test_watchy_repond_avec_les_faits_de_la_source(monkeypatch, tmp_path):
     assert vus["avis"]["courante"][0]["confiance"] == 1.0  # confiance vide → sûre
     r = c.post("/api/watchy", json={"etablissement_id": "inconnu", "question": "hello"})
     assert r.status_code == 404
+
+
+def test_entetes_securite(client):
+    entetes = client.get("/").headers
+    assert entetes["x-content-type-options"] == "nosniff"
+    assert entetes["x-frame-options"] == "DENY"
+    assert entetes["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "max-age=" in entetes["strict-transport-security"]
+
+
+def test_cache_borne(monkeypatch):
+    monkeypatch.setattr(web, "CACHE_MAX", 3)
+    web._cache.clear()
+    for i in range(10):
+        web._memoriser(f"k{i}", lambda i=i: [i])
+    assert len(web._cache) <= web.CACHE_MAX
+    web._cache.clear()

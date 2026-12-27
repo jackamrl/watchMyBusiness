@@ -36,6 +36,18 @@ def test_normaliser_conserve_le_dernier_doublon_et_nettoie_le_texte():
     assert isinstance(r1["brut"], dict)
 
 
+def test_date_mal_formee_est_ignoree_sans_planter():
+    # Mois ou jour hors plage : bon format de chiffres, mais date invalide. L'avis
+    # doit être ignoré, pas faire planter toute la collecte.
+    assert apify._date("2026-13-45") is None
+    lignes = apify.normaliser(
+        [{"reviewId": "RX", "publishedAtDate": "2026-13-45", "stars": 5, "text": "ok"}],
+        "x",
+        MAINTENANT,
+    )
+    assert lignes == []
+
+
 def test_url_valide_exige_l_identifiant_de_lieu():
     assert apify.url_valide(
         "https://www.google.com/maps/place/X/@48.8,2.3,17z/data=!4m6!3m5!1s0x47e66e025d19942f:0x710304a633dfc4c2"
